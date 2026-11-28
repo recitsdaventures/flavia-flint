@@ -48,13 +48,13 @@
         { icon: 'fantome', color: '#6B4FA0' }
       ],
       name: 'Les Enquêtes de Flavia',
-      short: "De petites études commandées par les villages — une source d'eau, un savoir-faire artisanal... Flavia s'entraîne avant les grandes chasses.",
+      short: "Flavia ne traque pas que des trésors : une légende tenace, un lieu qui intrigue, un mystère resté sans réponse... Elle mène l'enquête avant de se lancer dans ses grandes chasses.",
       steps: [
         "Choisis une enquête près de chez toi sur la carte.",
-        "Suis le fil de l'étude : observation, petites questions, indices sur place.",
-        "Termine l'enquête pour gagner boussoles et XP."
+        "Suis le fil du mystère : observation, petits indices, détails curieux sur place.",
+        "Résous l'énigme pour gagner boussoles et XP."
       ],
-      note: "Le symbole change selon le thème : patrimoine, nature, savoir-faire, légendes..."
+      note: "Le symbole change selon le mystère exploré : patrimoine, nature, savoir-faire oublié, légendes locales..."
     },
     {
       key: 'chasse_tresor_flavia',
