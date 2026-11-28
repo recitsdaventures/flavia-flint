@@ -3410,7 +3410,7 @@ async function loadPlayersPage() {
   try {
     const [players, completions] = await Promise.all([
       supa('GET', 'players', null,
-        '?select=id,pseudo,email,avatar_emoji,city,country,total_xp,compass_balance,team_name,team_size,created_at&order=created_at.desc'),
+        '?select=id,pseudo,email,phone,first_name,last_name,avatar_emoji,city,country,total_xp,compass_balance,team_name,team_size,created_at,login_count,last_login_at,total_playtime_seconds&order=created_at.desc'),
       supa('GET', 'adventure_completions', null, '?select=player_id')
     ]);
 
@@ -3440,7 +3440,11 @@ function renderPlayersTable() {
   const q = (document.getElementById('players-search')?.value || '').toLowerCase().trim();
   const filtered = q
     ? allPlayersDirectory.filter(p =>
-        (p.pseudo || '').toLowerCase().includes(q) || (p.city || '').toLowerCase().includes(q))
+        (p.pseudo || '').toLowerCase().includes(q) ||
+        (p.city || '').toLowerCase().includes(q) ||
+        (p.email || '').toLowerCase().includes(q) ||
+        (p.phone || '').toLowerCase().includes(q) ||
+        (`${p.first_name || ''} ${p.last_name || ''}`).toLowerCase().includes(q))
     : allPlayersDirectory;
 
   const el = document.getElementById('players-table');
@@ -3454,7 +3458,8 @@ function renderPlayersTable() {
   el.innerHTML = `<table>
     <thead><tr>
       <th></th><th>Pseudo</th><th>Équipe</th><th>Ville</th>
-      <th>Aventures terminées</th><th>XP</th><th>Boussoles</th><th>Inscrit le</th><th>Actions</th>
+      <th>Aventures terminées</th><th>XP</th><th>Boussoles</th>
+      <th>Connexions</th><th>Temps de jeu</th><th>Inscrit le</th><th>Actions</th>
     </tr></thead>
     <tbody>${filtered.map(p => `
       <tr>
@@ -3465,10 +3470,66 @@ function renderPlayersTable() {
         <td><strong>${p.completions}</strong></td>
         <td>${(p.total_xp || 0).toLocaleString()}</td>
         <td>🧭 ${p.compass_balance || 0}</td>
+        <td style="text-align:center;">${p.login_count || 0}</td>
+        <td>${formatPlaytime(p.total_playtime_seconds)}</td>
         <td style="font-size:12px;color:#9CA3AF;">${p.created_at ? new Date(p.created_at).toLocaleDateString('fr-FR') : '—'}</td>
-        <td><div class="actions-cell">${p.email ? `<a href="mailto:${escapeHtml(p.email)}" class="btn btn-secondary btn-sm">✉️</a>` : ''}</div></td>
+        <td><div class="actions-cell">
+          <button class="btn btn-secondary btn-sm" onclick="showPlayerDetail('${p.id}')" title="Voir toutes les infos">👤</button>
+          ${p.email ? `<a href="mailto:${escapeHtml(p.email)}" class="btn btn-secondary btn-sm">✉️</a>` : ''}
+        </div></td>
       </tr>`).join('')}
     </tbody></table>`;
+}
+
+// Formate un total de secondes en "Xh Ymin" (ou "Ymin" / "—" si vide) pour
+// l'affichage du temps de jeu cumulé dans la page Joueurs.
+function formatPlaytime(totalSeconds) {
+  const s = totalSeconds || 0;
+  if (s < 60) return '—';
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return h > 0 ? `${h}h${m > 0 ? ' ' + m + 'min' : ''}` : `${m}min`;
+}
+
+// Modale "détail joueur" (28/11) : toutes les infos collectées sur le joueur
+// (identifiant, nom complet, téléphone...) qui n'ont pas leur place dans le
+// tableau principal sans le rendre illisible.
+function showPlayerDetail(playerId) {
+  const p = allPlayersDirectory.find(pl => pl.id === playerId);
+  if (!p) return;
+  const fullName = `${p.first_name || ''} ${p.last_name || ''}`.trim();
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay open';
+  overlay.id = 'player-detail-modal';
+  overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+  overlay.innerHTML = `
+    <div class="modal" style="max-width:480px;">
+      <div class="modal-header">
+        <h2>👤 ${escapeHtml(p.pseudo || 'Anonyme')}</h2>
+        <button class="modal-close" onclick="document.getElementById('player-detail-modal').remove()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;flex-direction:column;gap:10px;font-size:14px;">
+          <div><strong>Identifiant joueur :</strong><br/><code style="font-size:12px;word-break:break-all;">${escapeHtml(p.id)}</code></div>
+          <div><strong>Nom complet (parent/responsable) :</strong> ${escapeHtml(fullName) || '—'}</div>
+          <div><strong>Email :</strong> ${p.email ? `<a href="mailto:${escapeHtml(p.email)}">${escapeHtml(p.email)}</a>` : '—'}</div>
+          <div><strong>Téléphone :</strong> ${p.phone ? escapeHtml(p.phone) : '—'}</div>
+          <div><strong>Ville :</strong> ${escapeHtml(p.city || '—')}${p.country ? `, ${escapeHtml(p.country)}` : ''}</div>
+          <div><strong>Équipe :</strong> ${p.team_name ? `${escapeHtml(p.team_name)}${p.team_size ? ' (' + p.team_size + ' pers.)' : ''}` : '—'}</div>
+          <div><strong>Aventures terminées :</strong> ${p.completions}</div>
+          <div><strong>XP total :</strong> ${(p.total_xp || 0).toLocaleString()}</div>
+          <div><strong>Boussoles :</strong> 🧭 ${p.compass_balance || 0}</div>
+          <div><strong>Nombre de connexions :</strong> ${p.login_count || 0}</div>
+          <div><strong>Dernière connexion :</strong> ${p.last_login_at ? new Date(p.last_login_at).toLocaleString('fr-FR') : '—'}</div>
+          <div><strong>Temps de jeu cumulé :</strong> ${formatPlaytime(p.total_playtime_seconds)}</div>
+          <div><strong>Inscrit le :</strong> ${p.created_at ? new Date(p.created_at).toLocaleDateString('fr-FR') : '—'}</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="document.getElementById('player-detail-modal').remove()">Fermer</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
 }
 
 async function approveXpRequest(requestId, playerId, xpReward) {

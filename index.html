@@ -2143,6 +2143,30 @@
             <input type="email" id="signup-email" placeholder="ton@email.com" autocomplete="email"/>
           </div>
         </div>
+        <!-- Coordonnées du parent/responsable (28/11) : le compte est créé par le
+             parent/tuteur pour son enfant ("compte famille"), ces informations
+             concernent donc l'adulte responsable, pas l'enfant. -->
+        <div class="auth-field">
+          <label for="signup-first-name">Ton prénom (parent/responsable)</label>
+          <div class="field-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <input type="text" id="signup-first-name" placeholder="Prénom" autocomplete="given-name"/>
+          </div>
+        </div>
+        <div class="auth-field">
+          <label for="signup-last-name">Ton nom (parent/responsable)</label>
+          <div class="field-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <input type="text" id="signup-last-name" placeholder="Nom" autocomplete="family-name"/>
+          </div>
+        </div>
+        <div class="auth-field">
+          <label for="signup-phone">Ton téléphone (parent/responsable)</label>
+          <div class="field-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+            <input type="tel" id="signup-phone" placeholder="06 12 34 56 78" autocomplete="tel"/>
+          </div>
+        </div>
         <div class="auth-field">
           <label for="signup-city">Ville</label>
           <div class="field-icon-wrap">
@@ -3063,6 +3087,7 @@ async function checkExistingSession() {
       // nom/avatar en haut de l'accueil dès qu'il revient, sans retarder
       // l'affichage de l'accueil lui-même, qui n'attend que les aventures.
       loadCurrentPlayer(parsedUser);
+      recordPlayerLogin();
       await loadAdventures();
       goToScreen('home', document.getElementById('nav-home'));
       startGlobalGPS();
@@ -3141,6 +3166,14 @@ let _distLastPos     = null; // {lat, lng, t} dernier point GPS retenu pour le c
 let _distPendingM    = 0;    // mètres accumulés pas encore envoyés au serveur
 let _distFlushInFlight = false;
 let _distFlushTimer  = null;
+// Temps de jeu (28/11) : même logique accumulate-then-flush que la distance
+// ci-dessus, mais le "tick" vient d'un setInterval(1s) plutôt que du flux GPS,
+// et ne compte que les secondes où l'app est au premier plan (document.hidden
+// === false) — pas de triche possible en laissant l'app ouverte en arrière-plan.
+let _playTimeAccumS       = 0;    // secondes actives accumulées pas encore envoyées
+let _playTimeFlushInFlight = false;
+let _playTimeFlushTimer   = null;
+let _playTimeTickTimer    = null;
 // Caches virtuelles (fusion du prototype "géocache sans boîte", 27/10) — chargées
 // une fois comme `adventures`, avec les découvertes du joueur courant pour l'état
 // "done", et les deux réglages globaux (rayon ambiant / rayon de proximité) mis en
@@ -3475,14 +3508,24 @@ async function handleSignup() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.msg || data.error_description || 'Erreur inscription');
 
-    // Sauvegarder la ville dans le profil joueur
-    const city = document.getElementById('signup-city')?.value?.trim();
-    if (city && data.user?.id) {
+    // Sauvegarder la ville + les coordonnées du parent/responsable dans le profil
+    // joueur (28/11) : compte créé par le parent pour son enfant, donc prénom/nom/
+    // téléphone saisis ici désignent l'adulte responsable, pas l'enfant lui-même.
+    const city      = document.getElementById('signup-city')?.value?.trim();
+    const firstName = document.getElementById('signup-first-name')?.value?.trim();
+    const lastName  = document.getElementById('signup-last-name')?.value?.trim();
+    const phone     = document.getElementById('signup-phone')?.value?.trim();
+    const profilePatch = {};
+    if (city)      profilePatch.city       = city;
+    if (firstName) profilePatch.first_name = firstName;
+    if (lastName)  profilePatch.last_name  = lastName;
+    if (phone)     profilePatch.phone      = phone;
+    if (Object.keys(profilePatch).length && data.user?.id) {
       supaFetch(`players?id=eq.${data.user.id}`, {
         method: 'PATCH',
         prefer: 'return=minimal',
-        body: { city }
-      }).catch(e => console.error('Erreur sauvegarde ville:', e));
+        body: profilePatch
+      }).catch(e => console.error('Erreur sauvegarde profil (ville/nom/téléphone):', e));
     }
 
     btn.textContent      = '✓ Compte créé !';
@@ -3546,6 +3589,7 @@ async function handleLogin() {
     if (typeof gtag === 'function') gtag('event', 'login', { method: 'email' });
 
     await loadCurrentPlayer(data.user);
+    recordPlayerLogin();
     document.getElementById('app').classList.remove('auth-mode');
     if (deferredPrompt) showInstallButton();
     await loadAdventures();
@@ -4930,6 +4974,10 @@ async function showBookDetail(bookId) {
 // GPS GLOBAL
 // ══════════════════════════════════════════
 function startGlobalGPS() {
+  // Temps de jeu (28/11) : indépendant de la géoloc, donc démarré avant le guard
+  // ci-dessous — un joueur qui refuse/n'a pas le GPS doit quand même voir son
+  // temps de jeu comptabilisé.
+  startPlaytimeTracking();
   if (!navigator.geolocation) return;
   navigator.geolocation.getCurrentPosition(
     async pos => {
@@ -5014,6 +5062,47 @@ async function flushDistanceToServer() {
 // pagehide, mais la requête part quand même la plupart du temps).
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushDistanceToServer(); });
 window.addEventListener('pagehide', () => { flushDistanceToServer(); });
+
+function startPlaytimeTracking() {
+  if (_playTimeTickTimer || isGuest()) return;
+  _playTimeTickTimer = setInterval(() => {
+    if (!document.hidden && !isGuest() && currentPlayer?.id) {
+      _playTimeAccumS += 1;
+      if (_playTimeAccumS >= 60) flushPlaytimeToServer();
+    }
+  }, 1000);
+  if (!_playTimeFlushTimer) _playTimeFlushTimer = setInterval(flushPlaytimeToServer, 30000);
+}
+
+async function flushPlaytimeToServer() {
+  if (_playTimeFlushInFlight || _playTimeAccumS < 1 || isGuest() || !currentPlayer?.id) return;
+  const toSend = _playTimeAccumS;
+  _playTimeAccumS = 0;
+  _playTimeFlushInFlight = true;
+  try {
+    await supaFetch('rpc/increment_player_playtime', { method: 'POST', body: { delta_seconds: toSend } });
+  } catch (e) {
+    console.error('Erreur enregistrement temps de jeu:', e);
+    _playTimeAccumS += toSend; // on retentera au prochain flush plutôt que de perdre ces secondes
+  } finally {
+    _playTimeFlushInFlight = false;
+  }
+}
+
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushPlaytimeToServer(); });
+window.addEventListener('pagehide', () => { flushPlaytimeToServer(); });
+
+// Nombre de connexions (28/11) : appelé une fois par lancement/connexion réussie
+// (voir checkExistingSession et handleLogin) — fire-and-forget, ne doit jamais
+// bloquer ni faire échouer le chargement de l'app si ça rate.
+async function recordPlayerLogin() {
+  if (isGuest()) return;
+  try {
+    await supaFetch('rpc/record_player_login', { method: 'POST', body: {} });
+  } catch (e) {
+    console.error('Erreur enregistrement connexion:', e);
+  }
+}
 
 // ══════════════════════════════════════════
 // SAUVEGARDE LOCALE DE PROGRESSION (reprise en cas de sortie accidentelle)
