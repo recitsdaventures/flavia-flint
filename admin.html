@@ -5866,7 +5866,7 @@ async function regenerateMissingThumbnails() {
     let hadError = false;
     if (row.cover_image_url && !row.cover_thumb_url) {
       try {
-        patch.cover_thumb_url = await regenOne(row.cover_image_url, 'covers-thumb', 1200, 0.78);
+        patch.cover_thumb_url = await regenOne(row.cover_image_url, 'covers-thumb', 1200, 0.85);
       } catch (e) {
         console.error(`Échec miniature (couverture) pour "${row.title}" :`, e);
         hadError = true;
@@ -6022,7 +6022,7 @@ async function upscaleCoverThumbnails() {
   let done = 0, failed = 0;
   for (const row of advRows) {
     try {
-      const thumbUrl = await regenOne(row.cover_image_url, 'covers-thumb', 1200, 0.78);
+      const thumbUrl = await regenOne(row.cover_image_url, 'covers-thumb', 1200, 0.85);
       await supa('PATCH', 'adventures', { cover_thumb_url: thumbUrl }, `?id=eq.${row.id}`);
       done++;
     } catch (e) {
@@ -6253,7 +6253,7 @@ async function saveAdventure(asDraft, keepModalOpen) {
       btnSave.textContent = '⏳ Upload image couverture…';
       advData.cover_image_url = await uploadImageToStorage(pending.cover, 'covers');
       try {
-        advData.cover_thumb_url = await uploadThumbnail(pending.cover, 'covers-thumb');
+        advData.cover_thumb_url = await uploadThumbnail(pending.cover, 'covers-thumb', 1200, 0.85);
       } catch (e) {
         console.error('Erreur génération miniature couverture:', e);
       }
