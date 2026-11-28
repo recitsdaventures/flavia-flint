@@ -2447,6 +2447,7 @@ function openChapterModal(chapterData) {
           </div>
           <div class="form-group full"><label>Image du tampon <span class="label-hint">(remplace l'icône + texte ci-dessus si renseignée)</span></label>
             <input type="hidden" id="ch-stamp-image-url" value="${c.stamp_image_url || ''}"/>
+            <input type="hidden" id="ch-stamp-thumb-url" value="${c.stamp_thumb_url || ''}"/>
             <div class="img-preview" id="stamp-preview" style="display:${c.stamp_image_url ? 'block' : 'none'};">
               <img id="stamp-img" src="${c.stamp_image_url || ''}" alt="" style="height:130px;width:130px;object-fit:contain;background:repeating-conic-gradient(#e5e5e5 0% 25%,#fff 0% 50%) 50%/16px 16px;border-radius:50%;"/>
               <button class="img-preview-remove" onclick="removeStampImage()">✕</button>
@@ -2621,6 +2622,7 @@ async function saveChapter(chapterId) {
     stamp_icon: document.getElementById('ch-stamp-icon')?.value || '🧭',
     stamp_text: document.getElementById('ch-stamp-text')?.value || 'Compagnon d\'Aventure',
     stamp_image_url: document.getElementById('ch-stamp-image-url')?.value || null,
+    stamp_thumb_url: document.getElementById('ch-stamp-thumb-url')?.value || null,
     scenes: scenes
   };
 
@@ -2667,6 +2669,15 @@ async function uploadStampImage(event) {
     document.getElementById('stamp-img').src = url;
     document.getElementById('stamp-preview').style.display = 'block';
     document.getElementById('stamp-upload-zone').style.display = 'none';
+    // Miniature (même esprit que les badges) : non-bloquant, l'image
+    // principale reste enregistrable même si la miniature échoue.
+    try {
+      const thumbUrl = await uploadThumbnail(file, 'stamps-thumb', 400, 0.85);
+      const thumbEl = document.getElementById('ch-stamp-thumb-url');
+      if (thumbEl) thumbEl.value = thumbUrl;
+    } catch (e) {
+      console.error('Échec miniature tampon:', e);
+    }
     showToast('Image du tampon uploadée ✓ (pense à Enregistrer)');
   } catch (err) {
     console.error('Erreur upload image tampon:', err);
@@ -2678,13 +2689,21 @@ function removeStampImage() {
   document.getElementById('ch-stamp-image-url').value = '';
   document.getElementById('stamp-preview').style.display = 'none';
   document.getElementById('stamp-upload-zone').style.display = 'flex';
+  const thumbEl = document.getElementById('ch-stamp-thumb-url');
+  if (thumbEl) thumbEl.value = '';
 }
 
 // Helper générique d'upload immédiat (même esprit que uploadStampImage
 // ci-dessus) — réutilisé pour les badges de palier des collections et la
 // couverture des caches virtuelles (27/10), pour éviter de dupliquer 4 fois
 // la même logique upload/preview/remove.
-async function uploadSimpleImage(event, folder, hiddenId, imgId, previewId, zoneId, label) {
+// thumbFolder/thumbHiddenId optionnels (23/11/2026) : génère et enregistre en
+// plus une miniature légère, pour les vues où l'image sert juste d'aperçu
+// (pop-up carte, listes) sans jamais charger l'image pleine qualité — même
+// logique que les couvertures/badges/croquis d'aventure (cf. uploadThumbnail).
+// Un échec de miniature n'empêche jamais l'enregistrement de l'image
+// principale (non-bloquant, rattrapable ensuite par "Régénérer miniatures").
+async function uploadSimpleImage(event, folder, hiddenId, imgId, previewId, zoneId, label, thumbFolder, thumbHiddenId, thumbMaxWidth, thumbQuality) {
   const file = event.target.files[0];
   if (!file) return;
   if (file.size > 5 * 1024 * 1024) { alert('Image trop lourde (max 5 Mo).'); return; }
@@ -2695,16 +2714,26 @@ async function uploadSimpleImage(event, folder, hiddenId, imgId, previewId, zone
     document.getElementById(imgId).src = url;
     document.getElementById(previewId).style.display = 'flex';
     document.getElementById(zoneId).style.display = 'none';
+    if (thumbFolder && thumbHiddenId) {
+      try {
+        const thumbUrl = await uploadThumbnail(file, thumbFolder, thumbMaxWidth || 320, thumbQuality || 0.7);
+        const thumbEl = document.getElementById(thumbHiddenId);
+        if (thumbEl) thumbEl.value = thumbUrl;
+      } catch (e) {
+        console.error('Échec miniature:', e);
+      }
+    }
     showToast((label || 'Image') + ' uploadée ✓ (pense à Enregistrer)');
   } catch (err) {
     console.error('Erreur upload image:', err);
     showToast('Erreur : ' + err.message, true);
   }
 }
-function removeSimpleImage(hiddenId, previewId, zoneId) {
+function removeSimpleImage(hiddenId, previewId, zoneId, thumbHiddenId) {
   document.getElementById(hiddenId).value = '';
   document.getElementById(previewId).style.display = 'none';
   document.getElementById(zoneId).style.display = 'flex';
+  if (thumbHiddenId) { const el = document.getElementById(thumbHiddenId); if (el) el.value = ''; }
 }
 
 async function deleteChapter(id) {
@@ -3259,12 +3288,13 @@ function openCacheModal(data) {
           </div>
           <div class="form-group full"><label>Image <span class="label-hint">(affichée sur la fiche détail côté joueur)</span></label>
             <input type="hidden" id="cache-cover-url" value="${c.cover_image_url || ''}"/>
+            <input type="hidden" id="cache-cover-thumb-url" value="${c.cover_thumb_url || ''}"/>
             <div class="img-preview" id="cache-cover-preview" style="display:${c.cover_image_url ? 'block' : 'none'};">
               <img id="cache-cover-img" src="${c.cover_image_url || ''}" alt=""/>
-              <button class="img-preview-remove" onclick="removeSimpleImage('cache-cover-url','cache-cover-preview','cache-cover-zone')">✕</button>
+              <button class="img-preview-remove" onclick="removeSimpleImage('cache-cover-url','cache-cover-preview','cache-cover-zone','cache-cover-thumb-url')">✕</button>
             </div>
             <div class="img-upload-zone" id="cache-cover-zone" style="display:${c.cover_image_url ? 'none' : 'flex'};">
-              <input type="file" accept="image/*" onchange="uploadSimpleImage(event,'caches-cover','cache-cover-url','cache-cover-img','cache-cover-preview','cache-cover-zone','Image')">
+              <input type="file" accept="image/*" onchange="uploadSimpleImage(event,'caches-cover','cache-cover-url','cache-cover-img','cache-cover-preview','cache-cover-zone','Image','caches-thumb','cache-cover-thumb-url',320,0.7)">
               <div class="img-upload-icon">📷</div>
               <div class="img-upload-label">
                 <strong>Clique pour choisir</strong> l'image de la cache
@@ -3324,6 +3354,7 @@ async function saveCache(id) {
     title,
     description: document.getElementById('cache-desc').value.trim() || null,
     cover_image_url: document.getElementById('cache-cover-url').value || null,
+    cover_thumb_url: document.getElementById('cache-cover-thumb-url')?.value || null,
     lat, lng,
     validation_radius_m: parseInt(document.getElementById('cache-radius').value) || 10,
     collection_id: document.getElementById('cache-collection').value || null,
@@ -5771,7 +5802,7 @@ async function regenOne(sourceUrl, folder, maxWidth, quality) {
 // présente, même si l'original a changé entre-temps (dans ce cas, ré-uploader
 // l'image depuis l'éditeur régénère sa miniature automatiquement).
 async function regenerateMissingThumbnails() {
-  if (!confirm('Générer les miniatures manquantes (couvertures, croquis, images d\'étapes et de scènes Flavia Flint) pour tout ce qui est déjà publié ? Ça peut prendre quelques minutes.')) return;
+  if (!confirm('Générer les miniatures manquantes (couvertures, croquis, images d\'étapes, scènes Flavia Flint, caches virtuelles et tampons de chapitre) pour tout ce qui existe déjà ? Ça peut prendre quelques minutes.')) return;
 
   let done = 0, partial = 0, failed = 0;
 
@@ -5887,6 +5918,48 @@ async function regenerateMissingThumbnails() {
       hadError = true;
     }
     if (hadError) { failed++; partial++; } else { done++; }
+    await sleep(300);
+  }
+
+  // ── Caches virtuelles : couverture ──
+  let cacheRows;
+  try {
+    cacheRows = await supa('GET', 'virtual_caches', null, '?select=id,title,cover_image_url,cover_thumb_url');
+  } catch (e) {
+    console.error('Erreur chargement des caches virtuelles :', e);
+    cacheRows = [];
+  }
+  const cacheTodo = cacheRows.filter(r => r.cover_image_url && !r.cover_thumb_url);
+  for (const row of cacheTodo) {
+    try {
+      const thumbUrl = await regenOne(row.cover_image_url, 'caches-thumb', 320, 0.7);
+      await supa('PATCH', 'virtual_caches', { cover_thumb_url: thumbUrl }, `?id=eq.${row.id}`);
+      done++;
+    } catch (e) {
+      console.error(`Échec miniature (cache) pour "${row.title}" :`, e);
+      failed++;
+    }
+    await sleep(300);
+  }
+
+  // ── Chapitres Flavia Flint : image de tampon ──
+  let stampRows;
+  try {
+    stampRows = await supa('GET', 'flavia_chapters', null, '?select=id,title,stamp_image_url,stamp_thumb_url');
+  } catch (e) {
+    console.error('Erreur chargement des tampons :', e);
+    stampRows = [];
+  }
+  const stampTodo = stampRows.filter(r => r.stamp_image_url && !r.stamp_thumb_url);
+  for (const row of stampTodo) {
+    try {
+      const thumbUrl = await regenOne(row.stamp_image_url, 'stamps-thumb', 400, 0.85);
+      await supa('PATCH', 'flavia_chapters', { stamp_thumb_url: thumbUrl }, `?id=eq.${row.id}`);
+      done++;
+    } catch (e) {
+      console.error(`Échec miniature (tampon) pour "${row.title}" :`, e);
+      failed++;
+    }
     await sleep(300);
   }
 

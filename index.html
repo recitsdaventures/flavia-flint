@@ -3940,7 +3940,12 @@ async function loadAdventures() {
     console.log('Token présent:', !!localStorage.getItem('ff_access_token'));
     console.log('Chargement aventures...');
     const [data, books, caches, collections] = await Promise.all([
-      supaFetch('adventures?select=*,steps(*)&status=eq.published&order=created_at.desc'),
+      // Pas de filtre status ici (volontaire, 23/11/2026) : la policy RLS
+      // "aventures lisibles" (status = 'published' OR is_admin()) s'en charge
+      // déjà côté serveur — un compte admin voit donc aussi ses brouillons
+      // (aperçu avant publication), un compte joueur/invité ne reçoit que le
+      // contenu publié, exactement comme avant.
+      supaFetch('adventures?select=*,steps(*)&order=created_at.desc'),
       supaFetch('professor_flint_books?select=*&status=eq.published&order=created_at.asc').catch(e => {
         console.error('Erreur chargement livres Professeur Flint:', e);
         return [];
@@ -4143,13 +4148,19 @@ function renderCarousel() {
   const track = document.getElementById('carousel-track');
   if (!track || !adventures.length) return;
 
+  // Vitrine "Nouveautés" uniquement : jamais de brouillon ici, même pour un
+  // admin (23/11/2026) — contrairement aux filtres par catégorie plus bas,
+  // qui servent justement à la prévisualisation avant publication.
+  const publishedOnly = adventures.filter(adv => !adv.status || adv.status === 'published');
+  if (!publishedOnly.length) { track.innerHTML = ''; return; }
+
   // Pas de doublement des cartes : le joueur fait défiler lui-même au doigt
   // (scroll horizontal natif), dans les deux sens.
-  track.innerHTML = adventures.map(adv => buildCarouselCard(adv)).join('');
+  track.innerHTML = publishedOnly.map(adv => buildCarouselCard(adv)).join('');
 
   // Léger auto-défilement indicatif, arrêté définitivement dès le premier
   // contact du joueur avec le carrousel — il garde alors le contrôle total.
-  if (adventures.length > 2) startCarouselAutoScroll(track);
+  if (publishedOnly.length > 2) startCarouselAutoScroll(track);
   if (!track._swipeStopBound) {
     track.addEventListener('pointerdown', stopCarouselAutoScroll, { passive: true });
     track._swipeStopBound = true;
@@ -4172,6 +4183,13 @@ function setAdventureCategoryFilter(cat) {
   });
   renderAdventureCards();
   if (map) renderMapMarkers();
+}
+
+// Préfixe le titre d'un brouillon pour l'admin qui prévisualise avant
+// publication (23/11/2026) — RLS ne renvoie ces lignes qu'à un compte admin,
+// mais le badge évite toute confusion avec du contenu réellement publié.
+function advDisplayTitle(adv) {
+  return adv.status && adv.status !== 'published' ? `📝 [Brouillon] ${adv.title || ''}` : (adv.title || '');
 }
 
 function renderAdventureCards() {
@@ -4233,7 +4251,7 @@ function renderAdventureCards() {
             white-space:nowrap;
             overflow:hidden;
             text-overflow:ellipsis;
-          ">${adv.title}</div>
+          ">${advDisplayTitle(adv)}</div>
 
           <!-- Résumé -->
           <div style="
@@ -4346,11 +4364,20 @@ function renderProfessorBooksSection() {
 function prefetchAdventureImages(adv) {
   if (!adv || !('serviceWorker' in navigator)) return;
   const urls = new Set();
-  if (adv.cover_image_url) urls.add(adv.cover_image_url);
-  if (adv.badge_image_url) urls.add(adv.badge_image_url);
+  // Miniature en priorité partout où elle existe (23/11/2026) — avant, le
+  // cover/badge pleine taille et, pour CHAQUE étape, à la fois l'image pleine
+  // taille ET sa miniature étaient préchargés, ce qui doublait inutilement
+  // les données téléchargées (gros contributeur à "l'app est lente" sur une
+  // connexion faible pour un scénario à 40-80 étapes). Seule l'image
+  // réellement affichée (cf. advNbImageHtml : thumb || url) est préchargée ;
+  // l'image pleine taille ne se charge que si le joueur zoome (🔍).
+  const cover = adv.cover_thumb_url || adv.cover_image_url;
+  const badge = adv.badge_thumb_url || adv.badge_image_url;
+  if (cover) urls.add(cover);
+  if (badge) urls.add(badge);
   (adv.steps || []).forEach(s => {
-    if (s.image_url)       urls.add(s.image_url);
-    if (s.image_thumb_url) urls.add(s.image_thumb_url);
+    const img = s.image_thumb_url || s.image_url;
+    if (img) urls.add(img);
   });
   urls.forEach(url => { fetch(url, { mode: 'no-cors' }).catch(() => {}); });
 }
@@ -4360,7 +4387,7 @@ function selectAdventureFromCard(id) {
   if (!adv) return;
   currentAdv = adv;
   prefetchAdventureImages(adv);
-  document.getElementById('popup-title').textContent = adv.title;
+  document.getElementById('popup-title').textContent = advDisplayTitle(adv);
   document.getElementById('popup-diff').textContent  = adv.difficulty || '';
   document.getElementById('popup-type').textContent  = adv.age_range  || '';
   const xpElCard = document.getElementById('popup-xp');
@@ -4375,7 +4402,7 @@ function selectAdventureFromCard(id) {
     if (adv.description) { descElCard.textContent = adv.description; descElCard.style.display = 'block'; }
     else { descElCard.textContent = ''; descElCard.style.display = 'none'; }
   }
-  const coverUrl = adv.cover_image_url || '';
+  const coverUrl = adv.cover_thumb_url || adv.cover_image_url || '';
   const coverWrap = document.getElementById('popup-cover-wrap');
   const coverImg  = document.getElementById('popup-cover-img');
   if (coverUrl) { coverImg.src = coverUrl; coverWrap.style.display = 'block'; }
@@ -4631,7 +4658,7 @@ function renderCachePopupCard() {
   const btnLabel = discovered ? '✓ Déjà découverte' : (!playerPos ? '🔍 Fouiller la zone' : (canValidate ? '🔍 Fouiller la zone' : `🔍 Rapproche-toi (${remaining} m)`));
   const btnDisabled = discovered || !playerPos || !canValidate;
   content.innerHTML = `
-    ${cache.cover_image_url ? `<div style="margin:-14px -14px 10px;border-radius:var(--radius-lg) var(--radius-lg) 0 0;overflow:hidden;background:var(--beige-mid);"><img src="${cache.cover_image_url}" alt="" style="width:100%;height:auto;max-height:200px;object-fit:cover;display:block;"/></div>` : ''}
+    ${cache.cover_image_url ? `<div style="margin:-14px -14px 10px;border-radius:var(--radius-lg) var(--radius-lg) 0 0;overflow:hidden;background:var(--beige-mid);"><img src="${cache.cover_thumb_url || cache.cover_image_url}" alt="" style="width:100%;height:auto;max-height:200px;object-fit:cover;display:block;"/></div>` : ''}
     <div class="popup-header">
       <div class="popup-title">${(cache.title || '').replace(/</g,'&lt;')}</div>
       <button class="popup-close" data-fc-close>✕</button>
@@ -4809,7 +4836,7 @@ async function showCacheDiscoverySuccess(cache) {
 
 function showPopup(adv) {
   closeCachePopup();
-  document.getElementById('popup-title').textContent = adv.title      || '';
+  document.getElementById('popup-title').textContent = advDisplayTitle(adv);
   document.getElementById('popup-diff').textContent  = adv.difficulty || '';
   document.getElementById('popup-type').textContent  = adv.age_range  || '';
   const xpEl = document.getElementById('popup-xp');
@@ -4822,7 +4849,7 @@ function showPopup(adv) {
   const descEl = document.getElementById('popup-desc');
   if (adv.description) { descEl.textContent = adv.description; descEl.style.display = 'block'; }
   else { descEl.textContent = ''; descEl.style.display = 'none'; }
-  const coverUrl = adv.cover_image_url || '';
+  const coverUrl = adv.cover_thumb_url || adv.cover_image_url || '';
   const coverWrap = document.getElementById('popup-cover-wrap');
   const coverImg  = document.getElementById('popup-cover-img');
   if (coverUrl) { coverImg.src = coverUrl; coverWrap.style.display = 'block'; }
@@ -5328,7 +5355,7 @@ async function startAdventure() {
     if (el) { el.innerHTML = ''; el.style.display = 'none'; }
   });
 
-  document.getElementById('adv-title').textContent = currentAdv.title;
+  document.getElementById('adv-title').textContent = advDisplayTitle(currentAdv);
   const adminJumpBtn = document.getElementById('adv-admin-jump-btn');
   if (adminJumpBtn) adminJumpBtn.style.display = (currentPlayer?.role === 'admin') ? '' : 'none';
   buildStepDots(currentAdv.steps.length, currentStepIndex + 1);
@@ -7200,7 +7227,7 @@ async function loadProfile() {
       // sub_theme ajoutés pour classer le badge dans la bonne catégorie (25/10).
       supaFetch(`adventure_completions?player_id=eq.${playerId}&select=*,adventures(title,badge_name,badge_image_url,badge_thumb_url,content_type,sub_theme)&order=completed_at.desc`)
         .catch(e => { console.error('Erreur chargement badges scénarios:', e); return []; }),
-      supaFetch(`player_unlocked_chapters?player_id=eq.${playerId}&has_been_read=eq.true&select=chapter_id,unlocked_at,flavia_chapters(title,stamp_icon,stamp_text,stamp_image_url)&order=unlocked_at.desc`)
+      supaFetch(`player_unlocked_chapters?player_id=eq.${playerId}&has_been_read=eq.true&select=chapter_id,unlocked_at,flavia_chapters(title,stamp_icon,stamp_text,stamp_image_url,stamp_thumb_url)&order=unlocked_at.desc`)
         .catch(e => { console.error('Erreur chargement chapitres Flavia lus:', e); return []; }),
       supaFetch(`player_partner_badges?player_id=eq.${playerId}&select=*,partner_qr_codes(badge_name,partner_name,badge_image_url,xp_reward)&order=scanned_at.desc`)
         .catch(e => { console.error('Erreur badges partenaires:', e); return []; }),
@@ -7312,7 +7339,7 @@ async function loadProfile() {
       .filter(u => u.flavia_chapters)
       .map(u => ({
         date: u.unlocked_at ? new Date(u.unlocked_at) : new Date(0),
-        imageUrl: u.flavia_chapters?.stamp_image_url || '',
+        imageUrl: u.flavia_chapters?.stamp_thumb_url || u.flavia_chapters?.stamp_image_url || '',
         icon: u.flavia_chapters?.stamp_icon || '🧭',
         label: u.flavia_chapters?.stamp_text || u.flavia_chapters?.title || 'Chapitre',
         category: 'histoire_flavia'
@@ -8988,7 +9015,7 @@ async function openPlayerProfile(playerId) {
       supaFetch('players_public?select=id,total_xp&order=total_xp.desc'),
       supaFetch(`adventure_completions?player_id=eq.${playerId}&select=*,adventures(title,badge_name,badge_image_url,badge_thumb_url,content_type,sub_theme)&order=completed_at.desc`)
         .catch(e => { console.error('Erreur chargement aventures du joueur:', e); return []; }),
-      supaFetch(`player_unlocked_chapters?player_id=eq.${playerId}&has_been_read=eq.true&select=chapter_id,unlocked_at,flavia_chapters(title,stamp_icon,stamp_text,stamp_image_url)&order=unlocked_at.desc`)
+      supaFetch(`player_unlocked_chapters?player_id=eq.${playerId}&has_been_read=eq.true&select=chapter_id,unlocked_at,flavia_chapters(title,stamp_icon,stamp_text,stamp_image_url,stamp_thumb_url)&order=unlocked_at.desc`)
         .catch(e => { console.error('Erreur chargement chapitres du joueur:', e); return []; }),
       supaFetch(`book_participations?player_id=eq.${playerId}&status=eq.completed&select=*,professor_flint_books(title,cover_image_url,cover_thumb_url,emoji)&order=completed_at.desc`)
         .catch(e => { console.error('Erreur chargement livrets Professeur Flint du joueur:', e); return []; }),
@@ -9048,7 +9075,7 @@ function buildPlayerProfileHtml(player, allPlayers, completions, readChapters, b
     .filter(u => u.flavia_chapters)
     .map(u => ({
       date: u.unlocked_at ? new Date(u.unlocked_at) : new Date(0),
-      imageUrl: u.flavia_chapters?.stamp_image_url || '',
+      imageUrl: u.flavia_chapters?.stamp_thumb_url || u.flavia_chapters?.stamp_image_url || '',
       icon: u.flavia_chapters?.stamp_icon || '🧭',
       label: u.flavia_chapters?.stamp_text || u.flavia_chapters?.title || 'Chapitre',
       category: 'histoire_flavia'
@@ -10252,7 +10279,8 @@ function startSceneChapter(chapter, introMode = false) {
     chapterTitle: chapter.title,
     stampIcon: chapter.stamp_icon || iconImg('compass'),
     stampText: chapter.stamp_text || 'Compagnon d\'Aventure',
-    stampImageUrl: chapter.stamp_image_url || '',
+    // Miniature en priorité (23/11/2026) : le tampon ne s'affiche jamais plus grand qu'une carte ~340px, la pleine résolution n'apportait rien.
+    stampImageUrl: chapter.stamp_thumb_url || chapter.stamp_image_url || '',
     introMode
   };
   // Précharge toutes les images du chapitre dès le lancement (même logique
