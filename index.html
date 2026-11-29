@@ -374,8 +374,8 @@
   .adventure-popup {
     position: absolute; bottom: 80px; left: 10px; right: 10px;
     max-height: calc(100% - 140px); overflow-y: auto; -webkit-overflow-scrolling: touch;
-    background: #E9D4A3 url('card-parchment.webp') repeat; background-size: 200px 200px;
-    border: 1px solid rgba(120,74,28,0.18);
+    background: #F5EDD8;
+    border: 2px solid #8a6a2e;
     border-radius: var(--radius-lg);
     padding: 14px 16px; box-shadow: 0 8px 28px rgba(0,0,0,0.25);
     z-index: 1100; display: none; animation: slideUp 0.2s ease;
@@ -645,15 +645,20 @@
      ordonnés du plus récent au plus ancien ; au-delà de la limite, une tuile
      "+N" ouvre la vue complète (.badges-grid, qui peut alors passer à la ligne). */
   .badges-row {
-    display: flex; flex-wrap: nowrap; gap: 10px; margin-bottom: 20px;
+    display: flex; flex-wrap: nowrap; gap: 8px; margin-bottom: 20px;
     overflow: hidden;
   }
-  .badge-item { display: flex; flex-direction: column; align-items: center; gap: 5px; flex-shrink: 0; width: 56px; }
+  .badge-item { display: flex; flex-direction: column; align-items: center; gap: 5px; flex: 0 1 64px; width: 64px; min-width: 0; }
+  .badges-grid .badge-item { justify-self: center; width: 100%; max-width: 72px; }
   .badge-circle-sm {
-    width: 56px; height: 56px; background: var(--white);
+    width: 100%; aspect-ratio: 1; min-height: 0; background: var(--white);
     border-radius: 50%; overflow: hidden;
     display: flex; align-items: center; justify-content: center; font-size: 24px;
   }
+  /* Badge illustré : aucun fond, la forme de l'image (rond, hexagone, octogone)
+     se découpe sur le parchemin. Les images opaques restent rondes. */
+  .badge-circle-sm.has-img { background: transparent; }
+  .badge-circle-sm img { display: block; min-height: 0; }
   .badge-circle-sm.locked { background: var(--beige-dark); filter: grayscale(1); }
   .badge-item-btn {
     background: none; border: none; padding: 0; font: inherit; cursor: pointer;
@@ -662,7 +667,7 @@
     background: var(--beige-mid); border: 2px dashed rgba(120,74,28,0.35);
     color: var(--text-mid); font-size: 20px; font-weight: 700;
   }
-  .badge-label { font-size: 10px; color: var(--text-light); text-align: center; line-height: 1.2; }
+  .badge-label { font-size: 10px; color: var(--text-light); text-align: center; line-height: 1.2; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 
   /* Fenêtre "Tous mes badges" — ouverte depuis la tuile "+" de la collection.
      Chaque badge y reste cliquable pour l'agrandir (openImageLightbox). */
@@ -1053,10 +1058,9 @@
   /* ── LISTE AVENTURES ── */
   .home-adv-list { padding: 4px 0 20px; }
   .adv-card {
-    background: #E9D4A3 url('card-parchment.webp') repeat;
-    background-size: 200px 200px;
+    background: #F5EDD8;
     border-radius: var(--radius-lg);
-    border: 1px solid rgba(120,74,28,0.18);
+    border: 2px solid #8a6a2e;
     margin-bottom: 12px; overflow: hidden; cursor: pointer;
     transition: transform 0.1s;
     box-shadow: 0 5px 16px rgba(58,32,10,0.20), 0 1.5px 4px rgba(58,32,10,0.14);
@@ -7199,7 +7203,7 @@ function groupedBadgesHtml(badges, tileFn) {
 // (openBadgeZoom) ; un badge sans image n'a rien à agrandir, donc reste inerte.
 function badgeTileHtml(b, idx) {
   const inner = `
-    <div class="badge-circle-sm">${
+    <div class="badge-circle-sm${b.imageUrl ? ' has-img' : ''}">${
       b.imageUrl
         ? `<img src="${b.imageUrl}" alt="" style="width:100%;height:100%;object-fit:cover;"/>`
         : (b.icon || '🏅')
@@ -9247,7 +9251,7 @@ function buildPlayerProfileHtml(player, allPlayers, completions, readChapters, b
 // pour ne jamais mélanger les deux états ; ouvre directement le zoom sur son URL.
 function publicBadgeTileHtml(b) {
   const inner = `
-    <div class="badge-circle-sm">${
+    <div class="badge-circle-sm${b.imageUrl ? ' has-img' : ''}">${
       b.imageUrl
         ? `<img src="${b.imageUrl}" alt="" style="width:100%;height:100%;object-fit:cover;"/>`
         : (b.icon || '🏅')
@@ -9256,7 +9260,7 @@ function publicBadgeTileHtml(b) {
   if (!b.imageUrl) return `<div class="badge-item">${inner}</div>`;
   const safeUrl   = b.imageUrl.replace(/'/g, "\\'");
   const safeLabel = (b.label || '').replace(/'/g, "\\'");
-  return `<button type="button" class="badge-item badge-item-btn" onclick="openImageLightbox('${safeUrl}', {caption:'${safeLabel}'})">${inner}</button>`;
+  return `<button type="button" class="badge-item badge-item-btn" onclick="openImageLightbox('${safeUrl}', {caption:'${safeLabel}', badge:true})">${inner}</button>`;
 }
 
 // ══════════════════════════════════════════
