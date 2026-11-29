@@ -1331,7 +1331,7 @@
     display: flex; flex-direction: column;
     padding: max(22px, env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom));
   }
-  .landing-logo { display: flex; align-items: center; height: 22px; flex-shrink: 0; }
+  .landing-logo { display: flex; align-items: center; height: 22px; flex-shrink: 0; margin-top: clamp(0px, 3vh, 26px); }
   .landing-logo .mark {
     width: 150px; height: 22px;
     -webkit-mask-image: url('logo.png'); mask-image: url('logo.png');
@@ -1341,28 +1341,28 @@
     background: var(--green-dark);
   }
   .landing-polaroid {
-    position: relative; width: 132px; margin: 20px auto 0; transform: rotate(-4deg);
+    position: relative; width: clamp(112px, 26vh, 172px); margin: clamp(14px, 4vh, 34px) auto 0; transform: rotate(-4deg);
     background: #fff; padding: 3px 3px 9px; border-radius: 4px;
     box-shadow: 0 6px 14px rgba(20,15,5,.35);
   }
   .landing-polaroid img { width: 100%; aspect-ratio: 1/1; object-fit: cover; object-position: 50% 78%; display: block; border-radius: 2px; }
-  .landing-title { font-family: 'Fraunces', Georgia, serif; font-weight: 700; font-size: 21px; line-height: 1.2; margin-top: 16px; text-align: center; color: var(--text-dark); }
+  .landing-title { font-family: 'Fraunces', Georgia, serif; font-weight: 700; font-size: 21px; line-height: 1.2; margin-top: clamp(12px, 3vh, 28px); text-align: center; color: var(--text-dark); }
   .landing-title em { font-style: normal; color: var(--terra); display: block; font-size: 25px; }
   .landing-sub { font-size: 12.5px; margin-top: 8px; line-height: 1.4; text-align: center; color: #6B5A3E; }
-  .landing-features { display: flex; flex-direction: column; gap: 9px; width: 100%; margin-top: 22px; }
+  .landing-features { display: flex; flex-direction: column; gap: 9px; width: 100%; margin-top: clamp(16px, 4vh, 42px); }
   .landing-feature {
     background: var(--green-dark); border: 2px solid #8a6a2e;
     border-radius: var(--radius-md); padding: 10px 12px;
     display: flex; align-items: center; gap: 11px; text-align: left;
   }
   .landing-feature-icon {
-    flex: none; width: 30px; height: 30px; border-radius: 50%;
+    flex: none; width: 28px; height: 28px; border-radius: 50%;
     background: var(--beige-light); display: flex; align-items: center; justify-content: center;
+    font-family: 'Fraunces', serif; font-weight: 700; font-size: 13px; color: var(--terra);
   }
-  .landing-feature-icon img { width: 17px; height: 17px; object-fit: contain; display: block; }
   .landing-feature-title { color: var(--beige-light); font-size: 13.5px; font-weight: 700; margin-bottom: 1px; }
   .landing-feature-desc  { color: rgba(245,237,216,.72); font-size: 11.5px; }
-  .landing-ctas { width: 100%; display: flex; flex-direction: column; gap: 10px; margin-top: auto; padding-top: 20px; }
+  .landing-ctas { width: 100%; display: flex; flex-direction: column; gap: 10px; margin-top: clamp(14px, 3.5vh, 34px); }
   .landing-ctas .btn-outline { color: var(--green-dark); border-color: rgba(45,74,45,0.35); }
   .landing-ctas .btn-outline:active { background: rgba(45,74,45,0.08); }
   /* Bouton cuir + couture + rivets, réutilisable (variante non pivotée/non déchirée de
@@ -2047,21 +2047,21 @@
       <div class="landing-sub">La chasse au trésor géolocalisée pour toute la famille</div>
       <div class="landing-features">
         <div class="landing-feature">
-          <div class="landing-feature-icon"><img src="feature-icon-location.webp" alt=""></div>
+          <div class="landing-feature-icon">1</div>
           <div style="flex:1;min-width:0;">
             <div class="landing-feature-title">Aventures géolocalisées</div>
             <div class="landing-feature-desc">Explorez votre ville comme jamais</div>
           </div>
         </div>
         <div class="landing-feature">
-          <div class="landing-feature-icon"><img src="feature-icon-riddle.webp" alt=""></div>
+          <div class="landing-feature-icon">2</div>
           <div style="flex:1;min-width:0;">
             <div class="landing-feature-title">Énigmes et mystères</div>
             <div class="landing-feature-desc">Des défis pour petits et grands</div>
           </div>
         </div>
         <div class="landing-feature">
-          <div class="landing-feature-icon"><img src="feature-icon-badges.webp" alt=""></div>
+          <div class="landing-feature-icon">3</div>
           <div style="flex:1;min-width:0;">
             <div class="landing-feature-title">Badges et récompenses</div>
             <div class="landing-feature-desc">Collectionnez vos victoires</div>
