@@ -1068,8 +1068,7 @@
   /* ── LISTE AVENTURES ── */
   .home-adv-list { padding: 4px 0 20px; }
   .adv-card {
-    background: #E9D4A3 url('card-parchment.webp') repeat;
-    background-size: 200px 200px;
+    background: var(--beige-light);
     border-radius: var(--radius-lg);
     border: 1px solid rgba(120,74,28,0.18);
     margin-bottom: 12px; overflow: hidden; cursor: pointer;
@@ -1077,6 +1076,115 @@
     box-shadow: 0 5px 16px rgba(58,32,10,0.20), 0 1.5px 4px rgba(58,32,10,0.14);
   }
   .adv-card:active { transform: scale(0.98); }
+
+  /* ══════════════════════════════
+     MENU LATÉRAL (hamburger) — remplace l'ancien popover "engrenage"
+     par un panneau plein écran coulissant depuis la gauche (26/11/2026,
+     retour Firmin : bouton paramètres → burger + présentation refonte).
+     toggleSettingsMenu()/closeSettingsMenu() pilotent désormais la classe
+     .open (transform) au lieu de style.display — mêmes noms de fonctions,
+     donc aucun des boutons qui les appellent déjà n'a besoin de changer.
+  ══════════════════════════════ */
+  .ff-side-panel-overlay {
+    position: fixed; inset: 0; background: rgba(26,42,26,0.55);
+    z-index: 9998; opacity: 0; pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+  .ff-side-panel-overlay.show { opacity: 1; pointer-events: auto; }
+  #settings-menu {
+    position: fixed; top: 0; left: 0; bottom: 0; width: 82%; max-width: 320px;
+    background: var(--beige-light) var(--topo-pattern) repeat; background-size: 260px 260px;
+    z-index: 9999; overflow-y: auto; display: flex; flex-direction: column;
+    transform: translateX(-100%); transition: transform 0.28s ease;
+    box-shadow: 4px 0 24px rgba(0,0,0,0.3);
+  }
+  #settings-menu.open { transform: translateX(0); }
+  .ff-side-panel-header {
+    position: relative; flex-shrink: 0; text-align: center;
+    background: var(--green-dark) var(--topo-pattern-green) repeat; background-size: 260px 260px;
+    padding: 34px 16px 20px;
+  }
+  .ff-side-panel-avatar {
+    width: 64px; height: 64px; border-radius: 50%; overflow: hidden;
+    border: 3px solid var(--amber); margin: 0 auto 10px; background: var(--green-mid);
+  }
+  .ff-side-panel-name { color: #fff; font-size: 16px; font-weight: 800; }
+  .ff-side-panel-rank { color: rgba(255,255,255,0.78); font-size: 12px; margin-top: 3px; }
+  .ff-side-panel-close {
+    position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; border-radius: 50%;
+    border: none; background: rgba(0,0,0,0.3); color: #fff; font-size: 15px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ff-side-panel-items { flex: 1; padding: 8px 0; }
+  .ff-side-panel-item {
+    width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px 20px;
+    background: none; border: none; text-align: left; font-size: 14.5px; font-weight: 600;
+    color: #1A2A1A; cursor: pointer; border-bottom: 1px solid rgba(120,74,28,0.12);
+    font-family: inherit;
+  }
+  .ff-side-panel-item .ff-ic { font-size: 17px; width: 22px; text-align: center; flex-shrink: 0; }
+  .ff-side-panel-item.danger { color: var(--terra); }
+  .ff-side-panel-item.danger-strong { color: #DC2626; }
+
+  /* ══════════════════════════════
+     ÉCRAN TOUTES LES AVENTURES + FICHE AVENTURE (26/11/2026)
+  ══════════════════════════════ */
+  .home-adv-entry-card {
+    width: 85%; margin: 0 auto; display: block; padding: 14px 16px; border-radius: 14px;
+    background: var(--beige-light);
+    border: 1px solid rgba(120,74,28,0.18);
+    box-shadow: 0 5px 16px rgba(58,32,10,0.20), 0 1.5px 4px rgba(58,32,10,0.14);
+    color: #1A2A1A; cursor: pointer; font-size: 14px; font-weight: 700; letter-spacing: 0.3px;
+  }
+  .fa-hero { position: relative; width: 100%; line-height: 0; flex-shrink: 0; }
+  .fa-hero-fallback {
+    width: 100%; height: 220px;
+    background: var(--green-dark) var(--topo-pattern-green) repeat; background-size: 260px 260px;
+  }
+  .fa-back-btn {
+    position: absolute; top: 12px; left: 12px; z-index: 5; width: 36px; height: 36px;
+    border-radius: 50%; background: rgba(0,0,0,0.4); border: none; color: #fff;
+    font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .fa-cat-badge {
+    position: absolute; bottom: -14px; left: 16px; z-index: 5; background: var(--terra); color: #fff;
+    font-size: 11.5px; font-weight: 700; padding: 6px 12px; border-radius: 20px;
+    display: none; align-items: center; gap: 6px; box-shadow: 0 3px 10px rgba(0,0,0,0.25);
+  }
+  /* Titre de page simple, sans bandeau coloré séparé (29/11, retour Firmin :
+     pas de 2ᵉ barre verte sous le header standard — juste un titre, "comme
+     une page normale") */
+  .page-title-row {
+    display: flex; align-items: center; gap: 10px; padding: 4px 0 16px;
+  }
+  .page-title-row button {
+    background: none; border: none; color: var(--terra); font-size: 14px; font-weight: 700;
+    cursor: pointer; padding: 0; font-family: inherit; flex-shrink: 0;
+  }
+  .page-title-row span {
+    color: #1A2A1A; font-weight: 700; font-size: 16px; font-family: 'Roboto Slab', Georgia, serif;
+  }
+  .fa-content {
+    background: var(--beige-light) var(--topo-pattern) repeat; background-size: 260px 260px; padding: 26px 16px 24px;
+    flex: 1; overflow-y: auto;
+  }
+  .fa-title { font-size: 21px; font-weight: 800; color: #1A2A1A; margin: 0 0 10px; font-family: 'Roboto Slab', Georgia, serif; }
+  .fa-desc { font-size: 13.5px; color: #4A5A4A; line-height: 1.6; margin-bottom: 18px; }
+  .fa-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 18px; }
+  .fa-stat { background: #fff; border-radius: 12px; padding: 10px 6px; text-align: center; border: 1px solid rgba(120,74,28,0.18); }
+  .fa-stat-val { font-size: 13px; font-weight: 800; color: var(--green-dark); }
+  .fa-stat-label { font-size: 10px; color: #374151; margin-top: 2px; }
+  .fa-route-card { display: none; background: var(--beige-mid); border-radius: 14px; padding: 12px 16px; margin-bottom: 16px; border: 1px solid rgba(120,74,28,0.18); }
+  .fa-route-row { font-size: 13px; color: #1A2A1A; padding: 4px 0; }
+  .fa-badge-card { display: none; align-items: center; gap: 12px; background: var(--beige-mid); border-radius: 14px; padding: 12px 14px; margin-bottom: 22px; border: 1px dashed rgba(120,74,28,0.35); }
+  .fa-badge-img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex-shrink: 0; background: var(--green-dark); }
+  .fa-cta-btn {
+    width: 100%; padding: 16px; border-radius: var(--radius-md); border: none;
+    background: var(--green-dark) var(--topo-pattern-green) repeat; background-size: 260px 260px;
+    color: #fff; font-size: 15px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;
+    cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,0.25); font-family: inherit;
+  }
+  .fa-cta-btn:active { transform: scale(0.98); }
   .adv-card-banner {
     height: 90px; display: flex; align-items: center; justify-content: center;
     font-size: 36px; position: relative; background: #3D6B3D;
@@ -1982,26 +2090,30 @@
         <button id="btn-bell" onclick="handleBellClick()">🔔</button>
         <span class="notif-badge" id="notif-badge"></span>
       </div>
-      <button id="settings-btn" onclick="toggleSettingsMenu()">⚙️</button>
+      <button id="settings-btn" onclick="toggleSettingsMenu()">☰</button>
     </div>
   </div>
 
-  <!-- Menu paramètres — fixed, visible sur tous les écrans -->
-  <div id="settings-menu" style="display:none;position:fixed;top:60px;right:10px;background:white;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,0.2);z-index:9999;min-width:200px;overflow:hidden;">
-    <div style="padding:12px 16px;border-bottom:1px solid #eee;font-size:13px;color:#666;">
-      Connecté en tant que <strong id="settings-pseudo">Aventurier</strong>
+  <!-- Menu latéral (hamburger) — fixed, visible sur tous les écrans -->
+  <div class="ff-side-panel-overlay" id="settings-menu-overlay" onclick="closeSettingsMenu()"></div>
+  <div id="settings-menu">
+    <button class="ff-side-panel-close" onclick="closeSettingsMenu()">✕</button>
+    <div class="ff-side-panel-header">
+      <div class="ff-side-panel-avatar" id="settings-avatar-wrap"></div>
+      <div class="ff-side-panel-name" id="settings-pseudo">Aventurier</div>
+      <div class="ff-side-panel-rank" id="settings-rank"></div>
     </div>
-    <button onclick="closeSettingsMenu();goToScreen('profile',document.getElementById('nav-profile'))" style="width:100%;padding:12px 16px;background:none;border:none;text-align:left;font-size:14px;cursor:pointer;color:#1A2A1A;border-bottom:1px solid #eee;">👤 Mon profil</button>
-    <button onclick="openAuthorRequest()" style="width:100%;padding:12px 16px;background:none;border:none;border-bottom:1px solid #eee;text-align:left;font-size:14px;cursor:pointer;color:#1A2A1A;display:block;">✍️ Devenir auteur certifié</button>
-    <a href="admin.html" target="_blank" id="admin-menu-link" style="display:none;width:100%;padding:12px 16px;background:none;border:none;border-bottom:1px solid #eee;text-align:left;font-size:14px;cursor:pointer;color:#1A2A1A;text-decoration:none;">⚙️ Interface Admin</a>
-    <button onclick="closeSettingsMenu();installApp()" id="btn-install-menu" style="
-      width:100%;padding:12px 16px;background:none;border:none;
-      border-bottom:1px solid #eee;text-align:left;font-size:14px;
-      cursor:pointer;color:#2D4A2D;font-weight:600;display:block;">
-      📲 Télécharger l'app
-    </button>
-    <button onclick="closeSettingsMenu();signOut()" style="width:100%;padding:12px 16px;background:none;border:none;text-align:left;font-size:14px;cursor:pointer;color:#C4622D;font-weight:600;">🚪 Se déconnecter</button>
-    <button onclick="closeSettingsMenu();deleteAccount()" style="width:100%;padding:12px 16px;background:none;border:none;text-align:left;font-size:13px;cursor:pointer;color:#DC2626;">🗑️ Supprimer mon compte</button>
+    <div class="ff-side-panel-items">
+      <button class="ff-side-panel-item" onclick="closeSettingsMenu();goToScreen('profile',document.getElementById('nav-profile'))"><span class="ff-ic">👤</span>Mon profil</button>
+      <button class="ff-side-panel-item" onclick="closeSettingsMenu();openAuthorRequest()"><span class="ff-ic">✍️</span>Devenir auteur certifié</button>
+      <button class="ff-side-panel-item" onclick="closeSettingsMenu();window.FlaviaLegend.open()"><span class="ff-ic">🧭</span>Légende de la carte</button>
+      <button class="ff-side-panel-item" id="btn-install-menu" onclick="closeSettingsMenu();installApp()"><span class="ff-ic">📲</span>Installer l'application</button>
+      <button class="ff-side-panel-item" onclick="closeSettingsMenu();openQRScanner()"><span class="ff-ic">📷</span>Scanner un QR code</button>
+      <button class="ff-side-panel-item" onclick="closeSettingsMenu();startTutorial()"><span class="ff-ic">🔁</span>Revoir le tutoriel</button>
+      <a href="admin.html" target="_blank" id="admin-menu-link" class="ff-side-panel-item" style="display:none;text-decoration:none;"><span class="ff-ic">⚙️</span>Interface Admin</a>
+      <button class="ff-side-panel-item danger" onclick="closeSettingsMenu();signOut()"><span class="ff-ic">🚪</span>Se déconnecter</button>
+      <button class="ff-side-panel-item danger-strong" onclick="closeSettingsMenu();deleteAccount()"><span class="ff-ic">🗑️</span>Supprimer mon compte</button>
+    </div>
   </div>
 
   <!-- Toast notification -->
@@ -2297,7 +2409,7 @@
   ═══════════════════════════════════ -->
   <div id="screen-home" class="screen">
     <!-- Bouton engrenage visible sur l'accueil (sans header) -->
-    <button id="settings-btn-home" class="home-settings-btn" onclick="toggleSettingsMenu()">⚙️</button>
+    <button id="settings-btn-home" class="home-settings-btn" onclick="toggleSettingsMenu()">☰</button>
     <!-- Hero : visuel plein écran, logo + titre déjà intégrés à l'image -->
     <div class="home-hero-new">
       <img src="hero-home.webp" alt="Les Aventures de Flavia Flint" class="home-hero-img"/>
@@ -2350,20 +2462,19 @@
         </div>
       </div>
 
-      <!-- Toutes les aventures -->
+      <!-- Toutes les aventures — carte d'entrée compacte (26/11/2026, remplace
+           le scroll vertical complet : la liste + les filtres vivent
+           désormais dans #screen-all-adventures, voir plus bas) -->
       <div class="home-section-new" style="padding-top:4px;">
-        <div class="home-section-label"><img class="label-compass" src="icon-compass.webp" alt=""/>Toutes les aventures<span class="label-line"></span></div>
-      </div>
-      <div class="adv-filter-bar" id="adv-filter-bar">
-        <button type="button" class="adv-filter-chip active" data-cat="all" onclick="setAdventureCategoryFilter('all')">Tous</button>
-        <button type="button" class="adv-filter-chip" data-cat="tresors_oublies" onclick="setAdventureCategoryFilter('tresors_oublies')"><svg class="chip-ic"><use href="#ff-ic-coffre"/></svg>Coffres cachés</button>
-        <button type="button" class="adv-filter-chip" data-cat="balade_decouverte" onclick="setAdventureCategoryFilter('balade_decouverte')"><svg class="chip-ic"><use href="#ff-ic-plante"/></svg>Enquêtes de Flavia</button>
-        <button type="button" class="adv-filter-chip" data-cat="chasse_tresor_flavia" onclick="setAdventureCategoryFilter('chasse_tresor_flavia')"><svg class="chip-ic"><use href="#ff-ic-boussole"/></svg>Chasses de Flavia</button>
-      </div>
-      <div class="home-adv-list">
-        <div id="adventure-cards-list">
-          <div class="adv-card-empty">⏳ Chargement des aventures…</div>
-        </div>
+        <button class="home-adv-entry-card" onclick="goToScreen('all-adventures', null)">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div>
+              <img class="label-compass" src="icon-compass.webp" alt="" style="width:1.4em;height:1.4em;object-fit:contain;vertical-align:-0.3em;display:inline-block;"/> Toutes les aventures
+              <div style="font-size:12px;font-weight:400;opacity:0.8;margin-top:3px;">Explore tous les scénarios et filtre par catégorie</div>
+            </div>
+            <span style="color:#C4622D;font-size:20px;font-weight:700;">›</span>
+          </div>
+        </button>
       </div>
 
       <!-- Livres Professeur Flint -->
@@ -2471,7 +2582,7 @@
         <span>⭐ 4.8</span>
       </div>
       <div class="popup-desc" id="popup-desc" style="display:none;"></div>
-      <button class="popup-btn" onclick="startAdventure()">Commencer l'aventure →</button>
+      <button class="popup-btn" onclick="closePopup();showAdventureDetail(currentAdv.id,'map')">Commencer l'aventure →</button>
     </div>
 
     <!-- Fiche détail d'une cache virtuelle (27/10) — même carte que les aventures,
@@ -2648,8 +2759,6 @@
       gap:4px;
       flex-shrink:0;
     ">
-      <div style="position:absolute;inset:6px;background-image:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20344%2045%22%20preserveAspectRatio%3D%22none%22%3E%3Crect%20x%3D%221.2%22%20y%3D%221.2%22%20width%3D%22341.6%22%20height%3D%2242.6%22%20rx%3D%228%22%20fill%3D%22none%22%20stroke%3D%22%23160B04%22%20stroke-width%3D%221.3%22%20stroke-dasharray%3D%229%2C4%2C5%2C3%2C13%2C4%2C6%2C5%22%20stroke-linecap%3D%22butt%22%20opacity%3D%220.82%22%20vector-effect%3D%22non-scaling-stroke%22/%3E%3C/svg%3E');background-size:100% 100%;background-repeat:no-repeat;pointer-events:none;"></div>
-
       <button onclick="setRankTab('general',this)" id="rank-tab-general" style="
         position:relative;z-index:1;
         flex:1;padding:9px 0;
@@ -2736,7 +2845,7 @@
           <button id="btn-bell-story" class="fs-hero-icon-btn" onclick="handleBellClick()">🔔</button>
           <span class="notif-badge" id="notif-badge-story"></span>
         </div>
-        <button id="settings-btn-story" class="fs-hero-icon-btn" onclick="toggleSettingsMenu()">⚙️</button>
+        <button id="settings-btn-story" class="fs-hero-icon-btn" onclick="toggleSettingsMenu()">☰</button>
       </div>
     </div>
     <!-- Contenu -->
@@ -2835,6 +2944,57 @@
     </div>
     <div id="book-detail-content" style="flex:1;overflow-y:auto;padding:16px;background:#F5EDD8 url('parchment-tile.webp') repeat;">
       <div style="text-align:center;padding:20px;color:#374151;">⏳ Chargement...</div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════
+       ÉCRAN TOUTES LES AVENTURES (26/11/2026)
+       Accueil n'affiche plus qu'une carte d'entrée compacte — la liste
+       complète + les filtres par catégorie (même logique qu'avant,
+       setAdventureCategoryFilter()/renderAdventureCards() inchangées,
+       seuls les #id ont déménagé ici) vivent maintenant sur cet écran dédié.
+  ═══════════════════════════════════ -->
+  <div id="screen-all-adventures" class="screen">
+    <div style="flex:1;overflow-y:auto;background:var(--beige-light) var(--topo-pattern) repeat;background-size:260px 260px;padding:16px;">
+      <div class="page-title-row">
+        <button onclick="goToScreen('home', document.getElementById('nav-home'))">← Retour</button>
+        <span>Toutes les aventures</span>
+      </div>
+      <div class="adv-filter-bar" id="adv-filter-bar">
+        <button type="button" class="adv-filter-chip active" data-cat="all" onclick="setAdventureCategoryFilter('all')">Tous</button>
+        <button type="button" class="adv-filter-chip" data-cat="tresors_oublies" onclick="setAdventureCategoryFilter('tresors_oublies')"><svg class="chip-ic"><use href="#ff-ic-coffre"/></svg>Coffres cachés</button>
+        <button type="button" class="adv-filter-chip" data-cat="balade_decouverte" onclick="setAdventureCategoryFilter('balade_decouverte')"><svg class="chip-ic"><use href="#ff-ic-plante"/></svg>Enquêtes de Flavia</button>
+        <button type="button" class="adv-filter-chip" data-cat="chasse_tresor_flavia" onclick="setAdventureCategoryFilter('chasse_tresor_flavia')"><svg class="chip-ic"><use href="#ff-ic-boussole"/></svg>Chasses de Flavia</button>
+      </div>
+      <div class="home-adv-list">
+        <div id="adventure-cards-list">
+          <div class="adv-card-empty">⏳ Chargement des aventures…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════
+       ÉCRAN FICHE AVENTURE (26/11/2026)
+       Ouverte par showAdventureDetail(id, origin) — depuis la liste/le
+       carrousel (origin='list', via selectAdventureFromCard) ou depuis le
+       pop-up de la carte (origin='map', seule exception au périmètre
+       "ne pas toucher à la Carte" — validée explicitement par Firmin).
+  ═══════════════════════════════════ -->
+  <div id="screen-adventure-detail" class="screen">
+    <div class="fa-hero" id="fa-hero-wrap">
+      <img id="fa-hero-img" src="" alt="" style="display:none;width:100%;height:220px;object-fit:cover;"/>
+      <div id="fa-hero-fallback" class="fa-hero-fallback"></div>
+      <button class="fa-back-btn" onclick="backFromAdventureDetail()">←</button>
+      <div class="fa-cat-badge" id="fa-cat-badge"></div>
+    </div>
+    <div class="fa-content">
+      <div class="fa-title" id="fa-title"></div>
+      <div class="fa-desc" id="fa-desc" style="display:none;"></div>
+      <div class="fa-stats" id="fa-stats"></div>
+      <div class="fa-route-card" id="fa-route-card"></div>
+      <div class="fa-badge-card" id="fa-badge-card"></div>
+      <button class="fa-cta-btn" onclick="startAdventure()">▶ Commencer l'aventure</button>
     </div>
   </div>
 
@@ -3746,28 +3906,39 @@ function handleBellClick() {
 
 function closeSettingsMenu() {
   const menu = document.getElementById('settings-menu');
-  if (menu) menu.style.display = 'none';
+  const overlay = document.getElementById('settings-menu-overlay');
+  if (menu) menu.classList.remove('open');
+  if (overlay) overlay.classList.remove('show');
 }
 
 function toggleSettingsMenu() {
   if (isGuest()) { leaveGuestMode(); return; }
   const menu = document.getElementById('settings-menu');
+  const overlay = document.getElementById('settings-menu-overlay');
   if (!menu) return;
-  const isOpen = menu.style.display !== 'none';
+  const isOpen = menu.classList.contains('open');
   if (!isOpen) {
-    // Remplir le pseudo
+    // Remplir le pseudo + avatar + rang
     try {
       const u = JSON.parse(localStorage.getItem('ff_user') || '{}');
       const pseudo = u.user_metadata?.pseudo || currentPlayer?.pseudo || 'Aventurier';
       document.getElementById('settings-pseudo').textContent = pseudo;
+      const avatarWrap = document.getElementById('settings-avatar-wrap');
+      if (avatarWrap) avatarWrap.innerHTML = avatarImgTag(currentPlayer?.avatar_emoji);
+      const rankEl = document.getElementById('settings-rank');
+      if (rankEl) {
+        const xp = currentPlayer?.total_xp || 0;
+        rankEl.textContent = currentPlayer ? getRankName(xp) : '';
+      }
     } catch(e) {}
     // Lien admin visible uniquement pour les comptes role==='admin' — les
     // règles côté base de données (RLS) bloquent aussi l'accès aux données
     // admin pour tout le monde d'autre, ce masquage n'est qu'un confort visuel.
     const adminLinkEl = document.getElementById('admin-menu-link');
-    if (adminLinkEl) adminLinkEl.style.display = (currentPlayer?.role === 'admin') ? 'block' : 'none';
+    if (adminLinkEl) adminLinkEl.style.display = (currentPlayer?.role === 'admin') ? 'flex' : 'none';
   }
-  menu.style.display = isOpen ? 'none' : 'block';
+  menu.classList.toggle('open', !isOpen);
+  if (overlay) overlay.classList.toggle('show', !isOpen);
 }
 
 // Fermer si clic en dehors
@@ -3776,8 +3947,11 @@ document.addEventListener('click', function(e) {
   // Plusieurs boutons réglages coexistent (header standard, accueil, hero de
   // l'écran Histoire de Flavia Flint) : on les exclut tous du clic-extérieur.
   const isGearBtn = e.target.closest('#settings-btn, #settings-btn-home, #settings-btn-story');
-  if (menu && !menu.contains(e.target) && !isGearBtn) {
-    menu.style.display = 'none';
+  const overlayEl = e.target.closest('#settings-menu-overlay');
+  if (menu && !menu.contains(e.target) && !isGearBtn && !overlayEl) {
+    menu.classList.remove('open');
+    const overlay = document.getElementById('settings-menu-overlay');
+    if (overlay) overlay.classList.remove('show');
   }
 });
 
@@ -4292,8 +4466,7 @@ function renderAdventureCards() {
   container.innerHTML = filtered.map(adv => {
     return `
       <div class="adv-card" onclick="selectAdventureFromCard('${adv.id}')" style="
-        background:#E9D4A3 url('card-parchment.webp') repeat;
-        background-size:200px 200px;
+        background:var(--beige-light);
         border:1px solid rgba(120,74,28,0.18);
         border-radius:16px;
         padding:12px;
@@ -4461,33 +4634,146 @@ function prefetchAdventureImages(adv) {
   urls.forEach(url => { fetch(url, { mode: 'no-cors' }).catch(() => {}); });
 }
 
-function selectAdventureFromCard(id) {
+// ══════════════════════════════════════════
+// FICHE AVENTURE (26/11/2026) — écran plein détail ouvert depuis la liste
+// "Toutes les aventures" / le carrousel accueil (selectAdventureFromCard,
+// ci-dessous) ou depuis le pop-up carte (showPopup → bouton "Commencer
+// l'aventure", seule exception à "ne pas toucher à la Carte", validée par
+// Firmin). startAdventure() lui-même reste intouché : currentAdv + ses
+// steps() embarqués (adventures?select=*,steps(*), voir loadAdventures)
+// suffisent déjà à le lancer tel quel.
+// ══════════════════════════════════════════
+const ADV_CATEGORY_LABELS = {
+  tresors_oublies:      { label: 'Coffres cachés',       icon: '#ff-ic-coffre'  },
+  balade_decouverte:    { label: 'Enquêtes de Flavia',   icon: '#ff-ic-plante'  },
+  chasse_tresor_flavia: { label: 'Chasses de Flavia',    icon: '#ff-ic-boussole' }
+};
+
+function _haversineKm(lat1, lng1, lat2, lng2) {
+  const toRad = d => d * Math.PI / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+// Distance de marche estimée à partir des coordonnées réelles des étapes
+// (steps.lat/lng) — pas de valeur inventée : renvoie null si moins de 2
+// étapes géolocalisées (la carte info "parcours" masque alors cette ligne).
+function computeAdventureDistanceKm(adv) {
+  const pts = (adv.steps || [])
+    .slice().sort((a, b) => a.order_num - b.order_num)
+    .filter(s => s.lat && s.lng);
+  if (pts.length < 2) return null;
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) total += _haversineKm(pts[i - 1].lat, pts[i - 1].lng, pts[i].lat, pts[i].lng);
+  return total;
+}
+
+function showAdventureDetail(id, origin) {
   const adv = adventures.find(a => a.id === id);
   if (!adv) return;
   currentAdv = adv;
+  window._advDetailOrigin = origin || 'list';
   prefetchAdventureImages(adv);
-  document.getElementById('popup-title').textContent = advDisplayTitle(adv);
-  document.getElementById('popup-diff').textContent  = adv.difficulty || '';
-  document.getElementById('popup-type').textContent  = adv.age_range  || '';
-  const xpElCard = document.getElementById('popup-xp');
-  if (xpElCard) {
-    if (adv.xp_reward) { xpElCard.textContent = `🏅 ${adv.xp_reward} XP`; xpElCard.style.display = 'inline-block'; }
-    else { xpElCard.style.display = 'none'; }
+
+  const heroImg = document.getElementById('fa-hero-img');
+  const heroFallback = document.getElementById('fa-hero-fallback');
+  const coverUrl = adv.cover_image_url || adv.cover_thumb_url || '';
+  if (coverUrl) { heroImg.src = coverUrl; heroImg.style.display = 'block'; heroFallback.style.display = 'none'; }
+  else { heroImg.style.display = 'none'; heroImg.src = ''; heroFallback.style.display = 'block'; }
+
+  const catInfo = ADV_CATEGORY_LABELS[adv.content_type] || null;
+  const catBadge = document.getElementById('fa-cat-badge');
+  if (catInfo) {
+    catBadge.innerHTML = `<svg class="chip-ic" style="width:13px;height:13px;"><use href="${catInfo.icon}"/></svg>${catInfo.label}`;
+    catBadge.style.display = 'flex';
+  } else {
+    catBadge.style.display = 'none';
   }
-  document.getElementById('popup-dur').textContent   = adv.duration   || '';
-  document.getElementById('popup-loc').textContent   = adv.location   || '';
-  const descElCard = document.getElementById('popup-desc');
-  if (descElCard) {
-    if (adv.description) { descElCard.textContent = adv.description; descElCard.style.display = 'block'; }
-    else { descElCard.textContent = ''; descElCard.style.display = 'none'; }
+
+  document.getElementById('fa-title').textContent = advDisplayTitle(adv);
+  const descEl = document.getElementById('fa-desc');
+  if (adv.description) { descEl.textContent = adv.description; descEl.style.display = 'block'; }
+  else { descEl.textContent = ''; descEl.style.display = 'none'; }
+
+  const statsEl = document.getElementById('fa-stats');
+  const stats = [];
+  if (adv.difficulty) stats.push(['🧭', adv.difficulty, 'Difficulté']);
+  if (adv.duration)   stats.push(['⏱', adv.duration, 'Durée']);
+  if (adv.xp_reward)  stats.push(['🏅', `${adv.xp_reward} XP`, 'Récompense']);
+  if (adv.age_range)  stats.push(['👪', adv.age_range, 'Public']);
+  statsEl.style.gridTemplateColumns = `repeat(${Math.max(stats.length, 1)},1fr)`;
+  statsEl.innerHTML = stats.map(([icon, val, label]) => `
+    <div class="fa-stat">
+      <div class="fa-stat-val">${icon} ${escapeHtml(String(val))}</div>
+      <div class="fa-stat-label">${label}</div>
+    </div>`).join('');
+
+  const routeCard = document.getElementById('fa-route-card');
+  const stepsCount = (adv.steps || []).length;
+  const distKm = computeAdventureDistanceKm(adv);
+  const routeRows = [];
+  if (adv.location) routeRows.push(`<div class="fa-route-row">📍 ${escapeHtml(adv.location)}</div>`);
+  if (stepsCount)   routeRows.push(`<div class="fa-route-row">🚩 ${stepsCount} étape${stepsCount > 1 ? 's' : ''}</div>`);
+  if (distKm)       routeRows.push(`<div class="fa-route-row">🥾 Environ ${distKm < 1 ? Math.round(distKm * 1000) + ' m' : distKm.toFixed(1) + ' km'} de marche</div>`);
+  routeCard.innerHTML = routeRows.join('');
+  routeCard.style.display = routeRows.length ? 'block' : 'none';
+
+  // Social proof (29/11/2026, retour Firmin : la fiche doit donner plus
+  // d'infos que le pop-up) — nombre réel de joueurs distincts ayant terminé
+  // cette aventure, via adventure_completions. Chargé en différé (n'empêche
+  // jamais l'affichage du reste de la fiche) ; gardé par currentAdv.id pour
+  // ignorer une réponse tardive si le joueur a déjà changé de fiche.
+  supaFetch(`adventure_completions?adventure_id=eq.${adv.id}&select=player_id`)
+    .then(rows => {
+      if (!currentAdv || currentAdv.id !== adv.id) return;
+      const uniquePlayers = new Set((rows || []).map(r => r.player_id)).size;
+      if (!uniquePlayers) return;
+      const row = document.createElement('div');
+      row.className = 'fa-route-row';
+      row.textContent = `👥 ${uniquePlayers} aventurier${uniquePlayers > 1 ? 's ont' : ' a'} déjà terminé cette aventure`;
+      const rc = document.getElementById('fa-route-card');
+      rc.appendChild(row);
+      rc.style.display = 'block';
+    })
+    .catch(() => {});
+
+  const badgeCard = document.getElementById('fa-badge-card');
+  if (adv.badge_name) {
+    const badgeImg = adv.badge_thumb_url || adv.badge_image_url;
+    badgeCard.innerHTML = `
+      ${badgeImg
+        ? `<img class="fa-badge-img" src="${badgeImg}" alt=""/>`
+        : `<div class="fa-badge-img" style="display:flex;align-items:center;justify-content:center;font-size:22px;">🏅</div>`}
+      <div>
+        <div style="font-size:11px;color:#374151;text-transform:uppercase;letter-spacing:0.4px;">Badge à débloquer</div>
+        <div style="font-size:14px;font-weight:700;color:#1A2A1A;">${escapeHtml(adv.badge_name)}</div>
+      </div>`;
+    badgeCard.style.display = 'flex';
+  } else {
+    badgeCard.style.display = 'none';
   }
-  const coverUrl = adv.cover_thumb_url || adv.cover_image_url || '';
-  const coverWrap = document.getElementById('popup-cover-wrap');
-  const coverImg  = document.getElementById('popup-cover-img');
-  if (coverUrl) { coverImg.src = coverUrl; coverWrap.style.display = 'block'; }
-  else { coverWrap.style.display = 'none'; coverImg.src = ''; }
-  goToScreen('map', document.getElementById('nav-map'));
-  setTimeout(() => document.getElementById('adventure-popup').classList.add('show'), 200);
+
+  goToScreen('adventure-detail', null);
+}
+
+// Retour contextuel : si on vient de la carte (popup → fiche), on y revient
+// et on rouvre le pop-up de la même aventure ; sinon retour à la liste.
+function backFromAdventureDetail() {
+  if (window._advDetailOrigin === 'map') {
+    goToScreen('map', document.getElementById('nav-map'));
+    setTimeout(() => showPopup(currentAdv), 50);
+  } else {
+    goToScreen('all-adventures', null);
+  }
+}
+
+// Depuis la liste "Toutes les aventures" / le carrousel accueil : ouvre
+// directement la fiche aventure (plus de pop-up carte intermédiaire — seule
+// la carte elle-même garde ce pop-up, via showPopup()).
+function selectAdventureFromCard(id) {
+  showAdventureDetail(id, 'list');
 }
 
 // ══════════════════════════════════════════
@@ -7601,7 +7887,6 @@ async function loadProfile() {
     const compassBalance = currentPlayer.compass_balance || 0;
     document.getElementById('profile-compass-card').innerHTML = `
       <div style="position:relative;overflow:hidden;background:radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.5) 100%), #5C3820 url('leather-tile.webp') repeat;background-size:100% 100%, 180px 180px;border-radius:14px;border:1px solid rgba(0,0,0,0.4);box-shadow:0 5px 16px rgba(0,0,0,0.3), inset 0 2px 2px rgba(255,255,255,0.14), inset 0 -6px 10px rgba(0,0,0,0.5);padding:14px 16px;margin:16px 16px 0;display:flex;align-items:center;justify-content:space-between;">
-        <div style="position:absolute;inset:6px;background-image:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20344%2045%22%20preserveAspectRatio%3D%22none%22%3E%3Crect%20x%3D%221.2%22%20y%3D%221.2%22%20width%3D%22341.6%22%20height%3D%2242.6%22%20rx%3D%228%22%20fill%3D%22none%22%20stroke%3D%22%23160B04%22%20stroke-width%3D%221.3%22%20stroke-dasharray%3D%229%2C4%2C5%2C3%2C13%2C4%2C6%2C5%22%20stroke-linecap%3D%22butt%22%20opacity%3D%220.82%22%20vector-effect%3D%22non-scaling-stroke%22/%3E%3C/svg%3E');background-size:100% 100%;background-repeat:no-repeat;pointer-events:none;"></div>
         <div style="position:relative;">
           <div style="color:var(--amber);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:1px;text-shadow:0 1px 2px rgba(0,0,0,0.5);">Boussoles</div>
           <div style="color:#F5EDD8;font-size:28px;font-weight:800;margin-top:2px;text-shadow:0 1px 2px rgba(0,0,0,0.5);">${iconImg('compass')} ${compassBalance}</div>
