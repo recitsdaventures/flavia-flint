@@ -381,6 +381,16 @@
     z-index: 1100; display: none; animation: slideUp 0.2s ease;
   }
   .adventure-popup.show { display: block; }
+  /* Bandeau du titre, à la couleur de la catégorie (--popup-accent, cf. setPopupAccent) */
+  #adventure-popup .popup-header {
+    align-items: center; gap: 10px; margin: -14px -16px 12px; padding: 12px 16px;
+    background: var(--popup-accent, #C2700A);
+  }
+  #adventure-popup .popup-title { font-size: 19px; line-height: 1.25; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.35); }
+  #adventure-popup .popup-close {
+    flex: none; width: 32px; height: 32px; border-radius: 50%;
+    background: rgba(0,0,0,0.25); color: #fff;
+  }
   /* Badge de regroupement des caches virtuelles (29/10, Leaflet.markercluster) */
   .cache-cluster-icon { background: transparent; border: none; }
   .cache-cluster-badge {
@@ -409,7 +419,7 @@
   .tag-family { background: #EDE9FE; color: #4C1D95; }
   .popup-meta { display: flex; gap: 14px; font-size: 12px; color: var(--text-mid); margin-bottom: 14px; }
   .popup-desc {
-    font-size: 12.5px; line-height: 1.5; color: var(--text-mid); margin-bottom: 14px;
+    font-size: 12.5px; line-height: 1.5; color: #111; margin-bottom: 14px;
     display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
   }
   .popup-btn {
@@ -2418,7 +2428,7 @@
     </div>
 
     <div class="adventure-popup" id="adventure-popup">
-      <div id="popup-cover-wrap" style="display:none;margin:-14px -14px 10px;border-radius:var(--radius-lg) var(--radius-lg) 0 0;overflow:hidden;background:var(--beige-mid);">
+      <div id="popup-cover-wrap" style="display:none;margin:-14px -16px 14px;border-radius:var(--radius-lg) var(--radius-lg) 0 0;overflow:hidden;background:var(--beige-mid);">
         <img id="popup-cover-img" src="" alt="" style="width:100%;height:auto;max-height:320px;object-fit:contain;display:block;"/>
       </div>
       <div class="popup-header">
@@ -3240,6 +3250,11 @@ function advMarkerCategory(adv) {
     return bySubTheme[adv.sub_theme] || 'nature';
   }
   return 'chasses'; // chasse_tresor_flavia + non classé
+}
+// Couleur du bandeau titre de la fiche aventure = couleur du marqueur sur la carte.
+function setPopupAccent(adv) {
+  const cat = FlaviaMarkers.CATEGORIES[advMarkerCategory(adv)];
+  if (cat) document.getElementById('adventure-popup').style.setProperty('--popup-accent', cat.color);
 }
 // Croquis (05/11, fournis par Firmin) utilisés sur les cartes "Toutes les
 // aventures" — un par catégorie FlaviaMarkers ; clé = même valeur que
@@ -4431,6 +4446,7 @@ function selectAdventureFromCard(id) {
   if (!adv) return;
   currentAdv = adv;
   prefetchAdventureImages(adv);
+  setPopupAccent(adv);
   document.getElementById('popup-title').textContent = advDisplayTitle(adv);
   document.getElementById('popup-diff').textContent  = adv.difficulty || '';
   document.getElementById('popup-type').textContent  = adv.age_range  || '';
@@ -4880,6 +4896,7 @@ async function showCacheDiscoverySuccess(cache) {
 
 function showPopup(adv) {
   closeCachePopup();
+  setPopupAccent(adv);
   document.getElementById('popup-title').textContent = advDisplayTitle(adv);
   document.getElementById('popup-diff').textContent  = adv.difficulty || '';
   document.getElementById('popup-type').textContent  = adv.age_range  || '';

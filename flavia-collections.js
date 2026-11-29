@@ -57,7 +57,7 @@
 .fc-body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px}\n\
 .fc-title{font:600 24px/1.1 Fraunces,Georgia,serif;color:#2B2616}\n\
 .fc-pill{display:inline-block;padding:4px 10px;border-radius:12px;background:color-mix(in srgb,var(--c) 16%,#F4EEDC);color:color-mix(in srgb,var(--c) 80%,#000);font:700 12px/1 \'Nunito Sans\',sans-serif}\n\
-.fc-desc{font-size:14px;line-height:1.45;color:#4A4332}\n\
+.fc-desc{font-size:14px;line-height:1.45;color:#111}\n\
 .fc-hint{font-size:13px;font-weight:700;color:#8A5A12}\n\
 .fc-cta{height:48px;border:0;border-radius:24px;background:#14301F;color:#F3E9CF;font:700 16px/1 \'Nunito Sans\',sans-serif;cursor:pointer}\n\
 .fc-cta.fc-go{background:#E9A21C;color:#14301F}';
