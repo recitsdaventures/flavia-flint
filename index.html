@@ -1070,7 +1070,7 @@
   .adv-card {
     background: var(--beige-light);
     border-radius: var(--radius-lg);
-    border: 1px solid rgba(120,74,28,0.18);
+    border: 1px solid rgba(120,74,28,0.35);
     margin-bottom: 12px; overflow: hidden; cursor: pointer;
     transition: transform 0.1s;
     box-shadow: 0 5px 16px rgba(58,32,10,0.20), 0 1.5px 4px rgba(58,32,10,0.14);
@@ -1093,7 +1093,7 @@
   .ff-side-panel-overlay.show { opacity: 1; pointer-events: auto; }
   #settings-menu {
     position: fixed; top: 0; left: 0; bottom: 0; width: 82%; max-width: 320px;
-    background: var(--beige-light) var(--topo-pattern) repeat; background-size: 260px 260px;
+    background: var(--beige-mid) var(--topo-pattern) repeat; background-size: 260px 260px;
     z-index: 9999; overflow-y: auto; display: flex; flex-direction: column;
     transform: translateX(-100%); transition: transform 0.28s ease;
     box-shadow: 4px 0 24px rgba(0,0,0,0.3);
@@ -1132,7 +1132,7 @@
   .home-adv-entry-card {
     width: 85%; margin: 0 auto; display: block; padding: 14px 16px; border-radius: 14px;
     background: var(--beige-light);
-    border: 1px solid rgba(120,74,28,0.18);
+    border: 1px solid rgba(120,74,28,0.35);
     box-shadow: 0 5px 16px rgba(58,32,10,0.20), 0 1.5px 4px rgba(58,32,10,0.14);
     color: #1A2A1A; cursor: pointer; font-size: 14px; font-weight: 700; letter-spacing: 0.3px;
   }
@@ -1165,7 +1165,7 @@
     color: #1A2A1A; font-weight: 700; font-size: 16px; font-family: 'Roboto Slab', Georgia, serif;
   }
   .fa-content {
-    background: var(--beige-light) var(--topo-pattern) repeat; background-size: 260px 260px; padding: 26px 16px 24px;
+    background: var(--beige-mid) var(--topo-pattern) repeat; background-size: 260px 260px; padding: 26px 16px 24px;
     flex: 1; overflow-y: auto;
   }
   .fa-title { font-size: 21px; font-weight: 800; color: #1A2A1A; margin: 0 0 10px; font-family: 'Roboto Slab', Georgia, serif; }
@@ -2955,7 +2955,7 @@
        seuls les #id ont déménagé ici) vivent maintenant sur cet écran dédié.
   ═══════════════════════════════════ -->
   <div id="screen-all-adventures" class="screen">
-    <div style="flex:1;overflow-y:auto;background:var(--beige-light) var(--topo-pattern) repeat;background-size:260px 260px;padding:16px;">
+    <div style="flex:1;overflow-y:auto;background:var(--beige-mid) var(--topo-pattern) repeat;background-size:260px 260px;padding:16px;">
       <div class="page-title-row">
         <button onclick="goToScreen('home', document.getElementById('nav-home'))">← Retour</button>
         <span>Toutes les aventures</span>
@@ -4467,7 +4467,7 @@ function renderAdventureCards() {
     return `
       <div class="adv-card" onclick="selectAdventureFromCard('${adv.id}')" style="
         background:var(--beige-light);
-        border:1px solid rgba(120,74,28,0.18);
+        border:1px solid rgba(120,74,28,0.35);
         border-radius:16px;
         padding:12px;
         margin-bottom:10px;
