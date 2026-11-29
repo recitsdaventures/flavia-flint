@@ -381,14 +381,14 @@
     z-index: 1100; display: none; animation: slideUp 0.2s ease;
   }
   .adventure-popup.show { display: block; }
-  /* Bandeau du titre, à la couleur de la catégorie (--popup-accent, cf. setPopupAccent) */
+  /* Bandeau du titre, toujours en vert */
   #adventure-popup .popup-header {
-    align-items: center; gap: 10px; margin: -14px -16px 12px; padding: 12px 16px;
-    background: var(--popup-accent, #C2700A);
+    align-items: center; gap: 10px; margin: -14px -16px 12px; padding: 8px 14px;
+    background: var(--green-dark);
   }
-  #adventure-popup .popup-title { font-size: 19px; line-height: 1.25; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.35); }
+  #adventure-popup .popup-title { font-size: 16px; line-height: 1.25; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.35); }
   #adventure-popup .popup-close {
-    flex: none; width: 32px; height: 32px; border-radius: 50%;
+    flex: none; width: 28px; height: 28px; border-radius: 50%; font-size: 15px;
     background: rgba(0,0,0,0.25); color: #fff;
   }
   /* Badge de regroupement des caches virtuelles (29/10, Leaflet.markercluster) */
@@ -3251,11 +3251,6 @@ function advMarkerCategory(adv) {
   }
   return 'chasses'; // chasse_tresor_flavia + non classé
 }
-// Couleur du bandeau titre de la fiche aventure = couleur du marqueur sur la carte.
-function setPopupAccent(adv) {
-  const cat = FlaviaMarkers.CATEGORIES[advMarkerCategory(adv)];
-  if (cat) document.getElementById('adventure-popup').style.setProperty('--popup-accent', cat.color);
-}
 // Croquis (05/11, fournis par Firmin) utilisés sur les cartes "Toutes les
 // aventures" — un par catégorie FlaviaMarkers ; clé = même valeur que
 // advMarkerCategory()/FlaviaMarkers.CATEGORIES.
@@ -4446,7 +4441,6 @@ function selectAdventureFromCard(id) {
   if (!adv) return;
   currentAdv = adv;
   prefetchAdventureImages(adv);
-  setPopupAccent(adv);
   document.getElementById('popup-title').textContent = advDisplayTitle(adv);
   document.getElementById('popup-diff').textContent  = adv.difficulty || '';
   document.getElementById('popup-type').textContent  = adv.age_range  || '';
@@ -4896,7 +4890,6 @@ async function showCacheDiscoverySuccess(cache) {
 
 function showPopup(adv) {
   closeCachePopup();
-  setPopupAccent(adv);
   document.getElementById('popup-title').textContent = advDisplayTitle(adv);
   document.getElementById('popup-diff').textContent  = adv.difficulty || '';
   document.getElementById('popup-type').textContent  = adv.age_range  || '';
