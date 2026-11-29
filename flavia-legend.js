@@ -79,14 +79,14 @@
 .fl-ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}\n\
 .fl-ov{position:fixed;inset:0;z-index:5000;background:rgba(15,36,23,.5);display:none;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}\n\
 .fl-ov.fl-open{display:flex}\n\
-.fl-sheet{position:relative;width:100%;max-width:420px;max-height:100%;background:#E9D4A3 url(\'card-parchment.webp\') repeat;background-size:200px 200px;border-radius:20px;box-shadow:0 12px 34px rgba(10,20,10,.5);display:flex;flex-direction:column;overflow:hidden;font-family:\'Nunito Sans\',system-ui,sans-serif}\n\
+.fl-sheet{position:relative;width:100%;max-width:420px;max-height:100%;background:#F5EDD8;border:2px solid #8a6a2e;border-radius:20px;box-shadow:0 12px 34px rgba(10,20,10,.5);display:flex;flex-direction:column;overflow:hidden;font-family:\'Nunito Sans\',system-ui,sans-serif}\n\
 .fl-hd{padding:20px 18px 12px;position:relative}\n\
 .fl-hd.fl-line{border-bottom:1px solid #E2D7B8}\n\
 .fl-t{font:600 22px/1.1 Fraunces,Georgia,serif;color:#2B2616;margin:0}\n\
 .fl-sub{font-size:13.5px;color:#4A4332;margin-top:4px}\n\
 .fl-back{border:0;background:none;padding:0 0 8px;font:700 13px/1 \'Nunito Sans\',sans-serif;color:#8A5A12;cursor:pointer}\n\
 .fl-x{position:absolute;right:10px;top:10px;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.08);color:#3B3322;font:600 18px/1 sans-serif;cursor:pointer}\n\
-.fl-bd{padding:6px 18px 14px;overflow:auto;display:flex;flex-direction:column;gap:14px}\n\
+.fl-bd{padding:6px 18px 14px;overflow:auto;display:flex;flex-direction:column;gap:6px}\n.fl-row-sum{padding-bottom:12px;border-bottom:2px dashed #c9a86b}\n.fl-bd>.fl-row-sum:last-child{border-bottom:none;padding-bottom:0}\n\
 .fl-row{display:flex;gap:12px;align-items:flex-start}\n\
 .fl-sym{flex:none;width:46px;height:46px;border-radius:50%;background:var(--c);border:3px solid #fff;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 2px 6px rgba(60,45,20,.35)}\n\
 .fl-sym svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}\n\
@@ -115,7 +115,7 @@
   function summaryHTML() {
     var h = '<div class="fl-hd"><button class="fl-x" data-fl="close" aria-label="Fermer">×</button><h2 class="fl-t">Légende de la carte</h2><div class="fl-sub">Chaque symbole est un type de contenu.</div></div><div class="fl-bd">';
     CATEGORIES.forEach(function (c) {
-      h += '<div class="fl-row" style="--c:' + c.color + '">' + sym(c) + '<div><div class="fl-h">' + esc(c.name) + '</div><div class="fl-p">' + esc(c.short) + '</div></div></div>';
+      h += '<div class="fl-row fl-row-sum" style="--c:' + c.color + '">' + sym(c) + '<div><div class="fl-h">' + esc(c.name) + '</div><div class="fl-p">' + esc(c.short) + '</div></div></div>';
     });
     return h + '</div><div class="fl-ft"><button class="fl-b fl-s" data-fl="close">Fermer</button><button class="fl-b fl-p1" data-fl="more">En savoir plus</button></div>';
   }
