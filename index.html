@@ -3842,6 +3842,25 @@ async function signOut() {
   goToScreen('auth', null);
 }
 
+// Captures envoyées par le joueur (avis Google) : à effacer avant le compte,
+// via l'API de stockage (une suppression en base laisserait les fichiers).
+async function deleteOwnUploads(userId) {
+  const headers = { ...getAuthHeaders(), 'Content-Type': 'application/json' };
+  const list = await fetch(`${SUPA_URL}/storage/v1/object/list/aventures-images`, {
+    method: 'POST', headers,
+    body: JSON.stringify({ prefix: 'google-reviews', search: userId, limit: 100 })
+  });
+  if (!list.ok) throw new Error(await list.text());
+  const files = (await list.json())
+    .map(f => `google-reviews/${f.name}`)
+    .filter(name => name.startsWith(`google-reviews/${userId}-`));
+  if (!files.length) return;
+  const del = await fetch(`${SUPA_URL}/storage/v1/object/aventures-images`, {
+    method: 'DELETE', headers, body: JSON.stringify({ prefixes: files })
+  });
+  if (!del.ok) throw new Error(await del.text());
+}
+
 async function deleteAccount() {
   const confirm1 = confirm('Es-tu sûr de vouloir supprimer ton compte ? Cette action est irréversible.');
   if (!confirm1) return;
@@ -3849,28 +3868,25 @@ async function deleteAccount() {
   if (!confirm2) return;
 
   const userId = currentPlayer?.id;
-  const token  = localStorage.getItem('ff_access_token');
-  if (!userId || !token) return;
+  if (!userId || !localStorage.getItem('ff_access_token')) return;
 
   try {
-    // Supprimer les données du joueur (cascade supprimera le reste)
-    await supaFetch(`players?id=eq.${userId}`, { method: 'DELETE', prefer: 'return=minimal' });
-    // Supprimer le compte auth via Supabase
-    await fetch(`${SUPA_URL}/auth/v1/user`, {
-      method: 'DELETE',
-      headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + token }
-    });
-    // Vider le localStorage
-    localStorage.clear();
-    currentPlayer = null;
-    adventures = [];
-    document.getElementById('app').classList.add('auth-mode');
-    alert('Ton compte a été supprimé. À bientôt !');
-    goToScreen('auth', null);
+    // Premier appel : rafraîchit la session si elle a expiré
+    await supaFetch(`players?id=eq.${userId}&select=id`);
+    await deleteOwnUploads(userId);
+    // Le serveur supprime le compte et toutes les données liées
+    await supaFetch('rpc/delete_my_account', { method: 'POST', body: {} });
   } catch (e) {
     console.error('Erreur suppression compte:', e);
-    alert('Erreur suppression compte. Contacte-nous à contact@recitsdaventures.com');
+    alert(String(e?.message || '').includes('COMPTE_ADMIN')
+      ? 'Un compte administrateur ne peut pas être supprimé depuis l\'application.'
+      : 'La suppression a échoué : ton compte existe toujours. Réessaie avec une connexion internet ou écris-nous à contact@recitsdaventures.com');
+    return;
   }
+  localStorage.clear();
+  currentPlayer = null;
+  alert('Ton compte a été supprimé. À bientôt !');
+  location.reload(); // repart de zéro : plus rien du compte en mémoire
 }
 
 // ── MODE INVITÉ ──
