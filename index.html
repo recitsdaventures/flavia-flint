@@ -4431,24 +4431,18 @@ function startCarouselAutoScroll(track) {
   // qui tournait bien (29/11/2026, bug remonté par Firmin).
   track.classList.add('auto-scrolling');
   _carouselAutoScrollTrack = track;
-  // "resetting" évite qu'on redéclenche scrollTo(0, smooth) à chaque tick
-  // tant que l'anim de retour au début n'est pas terminée : sinon ça se
-  // marche dessus et ça saccade/bug au moment du bouclage (30/11/2026,
-  // 2e bug remonté par Firmin, après la vitesse jugée trop rapide).
-  let resetting = false;
+  // Défilement infini sans rupture (30/11/2026, demandé par Firmin : il ne
+  // voulait plus voir le "saut" de retour au début). renderCarousel() a
+  // rendu les cartes EN DOUBLE à la suite ; la moitié du scrollWidth
+  // correspond donc exactement à la largeur d'un set complet. Dès qu'on
+  // atteint ce point, on recule instantanément d'une demi-largeur : comme
+  // le 2e set est le clone exact du 1er, rien ne bouge visuellement et le
+  // défilement continue comme si de rien n'était.
   _carouselAutoScrollTimer = setInterval(() => {
-    const max = track.scrollWidth - track.clientWidth;
-    if (max <= 0) return;
-    if (resetting) {
-      if (track.scrollLeft <= 1) resetting = false;
-      return;
-    }
-    if (track.scrollLeft >= max - 1) {
-      resetting = true;
-      track.scrollTo({ left: 0, behavior: 'smooth' });
-    } else {
-      track.scrollLeft += 1;
-    }
+    const half = track.scrollWidth / 2;
+    if (half <= track.clientWidth) return;
+    track.scrollLeft += 1;
+    if (track.scrollLeft >= half) track.scrollLeft -= half;
   }, 45); // ~22px/s : visible sans être brusque
 }
 
@@ -4522,9 +4516,12 @@ function renderCarousel() {
   const publishedOnly = adventures.filter(adv => !adv.status || adv.status === 'published');
   if (!publishedOnly.length) { track.innerHTML = ''; return; }
 
-  // Pas de doublement des cartes : le joueur fait défiler lui-même au doigt
-  // ou à la souris, dans les deux sens, en plus de l'auto-défilement.
-  track.innerHTML = publishedOnly.map(adv => buildCarouselCard(adv)).join('');
+  const cardsHtml = publishedOnly.map(adv => buildCarouselCard(adv)).join('');
+  // Cartes dupliquées une fois à la suite pour permettre un défilement auto
+  // infini sans rupture visuelle (voir startCarouselAutoScroll) ; le joueur
+  // peut toujours faire défiler lui-même au doigt ou à la souris par-dessus,
+  // dans les deux sens.
+  track.innerHTML = publishedOnly.length > 2 ? (cardsHtml + cardsHtml) : cardsHtml;
 
   if (publishedOnly.length > 2) startCarouselAutoScroll(track);
   bindCarouselDrag(track);
