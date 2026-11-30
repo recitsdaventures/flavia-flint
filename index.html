@@ -5292,8 +5292,9 @@ async function attemptCacheValidation() {
 }
 
 // Popup de confirmation après une découverte — montre la progression de la
-// collection (X/Y) et, si un palier bronze/argent/or vient d'être franchi,
-// attribue le badge (table player_collection_badges) et le met en avant.
+// collection (X/Y). Les paliers bronze/argent/or restent écrits dans
+// player_collection_badges mais ne sont plus affichés (01/12) : seuls les
+// 5 niveaux Éclaireur → Légende le sont.
 const COLLECTION_ICON_EMOJI = {
   chasses: '🧭', exploration: '🎩', legende: '👻', tresor: '🧰',
   patrimoine: '🏰', nature: '🌿', art: '🖌️', savoir_faire: '🔧'
@@ -5301,10 +5302,7 @@ const COLLECTION_ICON_EMOJI = {
 
 // Popup de validation d'une cache (29/10) : delegue l'affichage a
 // FlaviaCachePopup.show() (medaille + niveau 1-5 + barre de progression),
-// fourni par Firmin. Les paliers bronze/argent/or restent calcules et
-// ecrits ici (player_collection_badges, logique inchangee) - ce systeme est
-// independant du niveau 1-5 du nouveau popup, donc un palier nouvellement
-// debloque est signale par un toast pour ne pas perdre l'info.
+// fourni par Firmin.
 // Même logique de paliers bronze/argent/or que showCacheDiscoverySuccess(),
 // déclenchée ici par la complétion d'une aventure "Trésors oubliés" rattachée
 // à une collection plutôt que par la découverte d'une cache virtuelle.
@@ -5319,11 +5317,10 @@ async function checkAdventureCollectionProgress(adv, userId) {
     if (!total) return;
 
     const tiers = [
-      { key: 'or',     threshold: col.badge_or_threshold,     label: '🥇 Palier Or' },
-      { key: 'argent', threshold: col.badge_argent_threshold, label: '🥈 Palier Argent' },
-      { key: 'bronze', threshold: col.badge_bronze_threshold, label: '🥉 Palier Bronze' }
+      { key: 'or',     threshold: col.badge_or_threshold },
+      { key: 'argent', threshold: col.badge_argent_threshold },
+      { key: 'bronze', threshold: col.badge_bronze_threshold }
     ];
-    let newlyEarned = null;
     for (const tier of tiers) {
       if (!tier.threshold || done < tier.threshold) continue;
       const already = await supaFetch(
@@ -5335,11 +5332,9 @@ async function checkAdventureCollectionProgress(adv, userId) {
         prefer: 'resolution=merge-duplicates',
         body: { player_id: userId, collection_id: col.id, tier: tier.key }
       });
-      if (!newlyEarned) newlyEarned = tier;
     }
-    showToast(newlyEarned
-      ? `${newlyEarned.label} débloqué ! Collection ${col.name} : ${done}/${total}`
-      : `Collection ${col.name} : ${done}/${total}`);
+    const level = FlaviaCollections.levelFor(done, total);
+    showToast(`Collection ${col.name} : ${done}/${total}` + (level ? ` · ${FlaviaCollections.LEVELS[level]}` : ''));
   } catch (e) {
     console.error('Erreur progression collection (aventure):', e);
   }
@@ -5363,11 +5358,10 @@ async function showCacheDiscoverySuccess(cache) {
     if (!total) { fallback(); return; }
 
     const tiers = [
-      { key: 'or',     threshold: col.badge_or_threshold,     label: '🥇 Palier Or' },
-      { key: 'argent', threshold: col.badge_argent_threshold, label: '🥈 Palier Argent' },
-      { key: 'bronze', threshold: col.badge_bronze_threshold, label: '🥉 Palier Bronze' }
+      { key: 'or',     threshold: col.badge_or_threshold },
+      { key: 'argent', threshold: col.badge_argent_threshold },
+      { key: 'bronze', threshold: col.badge_bronze_threshold }
     ];
-    let newlyEarned = null;
     for (const tier of tiers) {
       if (!tier.threshold || after < tier.threshold) continue;
       const already = await supaFetch(
@@ -5379,9 +5373,7 @@ async function showCacheDiscoverySuccess(cache) {
         prefer: 'resolution=merge-duplicates',
         body: { player_id: userId, collection_id: col.id, tier: tier.key }
       });
-      if (!newlyEarned) newlyEarned = tier; // le plus haut palier nouvellement obtenu, pour l'affichage
     }
-    if (newlyEarned) showToast(newlyEarned.label + ' débloqué !');
 
     FlaviaCachePopup.show({
       collection: flaviaKey,
@@ -7747,18 +7739,46 @@ function groupedBadgesHtml(badges, tileFn) {
   }).join('');
 }
 
+// Badges de collection : niveau (1 à 5) calculé par la base, lisible pour
+// soi-même et pour les joueurs classés, sans exposer le détail des découvertes.
+function fetchCollectionLevels(playerId) {
+  return supaFetch('rpc/get_player_collection_levels', { method: 'POST', body: { p_player_id: playerId } });
+}
+
+function collectionBadgeEntry(r) {
+  return {
+    date: r.last_at ? new Date(r.last_at) : new Date(0),
+    collectionName: r.name,
+    level: r.level,
+    label: r.name,
+    levelName: FlaviaCollections.LEVELS[r.level],
+    category: 'caches_virtuelles'
+  };
+}
+
+// Pastille d'un badge : médaillon de collection (même dessin que « Mes
+// collections »), sinon image du badge, sinon emoji.
+function badgeCircleHtml(b) {
+  if (b.collectionName && window.RDACollections) {
+    return `<div class="badge-circle-sm has-img badge-coll">${RDACollections.badgeHtml(b.collectionName, b.level)}</div>`;
+  }
+  return `<div class="badge-circle-sm${b.imageUrl ? ' has-img' : ''}">${
+    b.imageUrl
+      ? `<img src="${b.imageUrl}" alt="" style="width:100%;height:100%;object-fit:cover;"/>`
+      : (b.icon || '🏅')
+  }</div>`;
+}
+
 // b : { imageUrl, icon, label } — forme commune aux badges de scénario
 // (adventure_completions) et aux tampons de chapitre Flavia Flint (player_unlocked_chapters).
 // idx : position de ce badge dans _allScenarioBadges — sert à le retrouver au clic
 // (openBadgeZoom) ; un badge sans image n'a rien à agrandir, donc reste inerte.
 function badgeTileHtml(b, idx) {
   const inner = `
-    <div class="badge-circle-sm${b.imageUrl ? ' has-img' : ''}">${
-      b.imageUrl
-        ? `<img src="${b.imageUrl}" alt="" style="width:100%;height:100%;object-fit:cover;"/>`
-        : (b.icon || '🏅')
-    }</div>
-    <div class="badge-label">${escapeHtml(b.label)}</div>`;
+    ${badgeCircleHtml(b)}
+    <div class="badge-label">${escapeHtml(b.label)}</div>${
+      b.levelName ? `<div class="badge-level">${b.levelName}</div>` : ''
+    }`;
   return b.imageUrl
     ? `<button type="button" class="badge-item badge-item-btn" onclick="openBadgeZoom(${idx})">${inner}</button>`
     : `<div class="badge-item">${inner}</div>`;
@@ -7873,11 +7893,10 @@ async function loadProfile() {
       // table adventures.
       supaFetch(`book_participations?player_id=eq.${playerId}&status=eq.completed&select=*,professor_flint_books(title,cover_image_url,cover_thumb_url,emoji)&order=completed_at.desc`)
         .catch(e => { console.error('Erreur chargement livrets Professeur Flint terminés:', e); return []; }),
-      // Badges de palier des collections de caches virtuelles (27/10) — manquaient
-      // totalement de la grille de badges du profil jusqu'ici (uniquement
-      // enregistrés en base, jamais affichés) : retour de Firmin du 27/10.
-      supaFetch(`player_collection_badges?player_id=eq.${playerId}&select=*,collections(name,icon_key,badge_bronze_image_url,badge_argent_image_url,badge_or_image_url)&order=earned_at.desc`)
-        .catch(e => { console.error('Erreur chargement badges de collection:', e); return []; }),
+      // Niveau atteint dans chaque collection commencée (fonction SQL
+      // get_player_collection_levels).
+      fetchCollectionLevels(playerId)
+        .catch(e => { console.error('Erreur chargement niveaux de collection:', e); return []; }),
       // Distance marchée (30/10) : tout l'historique remonté en une requête (date +
       // distance_m, un petit nombre de lignes même après des mois d'usage), puis
       // sommes "ce mois-ci" et "total depuis la création du compte" calculées
@@ -7996,17 +8015,9 @@ async function loadProfile() {
       label: c.professor_flint_books?.title || 'Livret Professeur Flint',
       category: 'aventure_prof_flint'
     }));
-    // Badges de palier (bronze/argent/or) des collections de caches virtuelles —
-    // collectionBadges vient du Promise.all ci-dessus, aucune requête ici.
-    const COLLECTION_TIER_LABEL = { bronze: 'Palier Bronze', argent: 'Palier Argent', or: 'Palier Or' };
-    const COLLECTION_TIER_IMG_KEY = { bronze: 'badge_bronze_image_url', argent: 'badge_argent_image_url', or: 'badge_or_image_url' };
-    const collectionBadgeEntries = (collectionBadges || []).map(b => ({
-      date: b.earned_at ? new Date(b.earned_at) : new Date(0),
-      imageUrl: b.collections?.[COLLECTION_TIER_IMG_KEY[b.tier]] || '',
-      icon: '🔍',
-      label: `${b.collections?.name || 'Collection'} — ${COLLECTION_TIER_LABEL[b.tier] || b.tier}`,
-      category: 'caches_virtuelles'
-    }));
+    // Un médaillon par collection commencée — collectionBadges vient du
+    // Promise.all ci-dessus, aucune requête ici.
+    const collectionBadgeEntries = (collectionBadges || []).map(collectionBadgeEntry);
 
     // Du plus récent au plus ancien, toutes sources de badges confondues — cet ordre
     // sert à la rangée de prévisualisation (profile-badges-grid) ; la fenêtre "Tous mes
@@ -9664,11 +9675,8 @@ async function openPlayerProfile(playerId) {
         .catch(e => { console.error('Erreur chargement chapitres du joueur:', e); return []; }),
       supaFetch(`book_participations?player_id=eq.${playerId}&status=eq.completed&select=*,professor_flint_books(title,cover_image_url,cover_thumb_url,emoji)&order=completed_at.desc`)
         .catch(e => { console.error('Erreur chargement livrets Professeur Flint du joueur:', e); return []; }),
-      // Badges de palier des collections de caches virtuelles — ajouté le 27/10 en
-      // même temps que sur son propre profil (loadProfile), pour que ces badges
-      // soient aussi visibles sur le profil public consulté par les autres joueurs.
-      supaFetch(`player_collection_badges?player_id=eq.${playerId}&select=*,collections(name,icon_key,badge_bronze_image_url,badge_argent_image_url,badge_or_image_url)&order=earned_at.desc`)
-        .catch(e => { console.error('Erreur chargement badges de collection du joueur:', e); return []; })
+      fetchCollectionLevels(playerId)
+        .catch(e => { console.error('Erreur chargement niveaux de collection du joueur:', e); return []; })
     ]);
     const player = players[0];
     if (!player) {
@@ -9738,13 +9746,7 @@ function buildPlayerProfileHtml(player, allPlayers, completions, readChapters, b
     label: c.professor_flint_books?.title || 'Livret Professeur Flint',
     category: 'aventure_prof_flint'
   }));
-  const collectionBadgeEntries = (collectionBadges || []).map(b => ({
-    date: b.earned_at ? new Date(b.earned_at) : new Date(0),
-    imageUrl: b.collections?.[{ bronze: 'badge_bronze_image_url', argent: 'badge_argent_image_url', or: 'badge_or_image_url' }[b.tier]] || '',
-    icon: '🔍',
-    label: `${b.collections?.name || 'Collection'} — ${{ bronze: 'Palier Bronze', argent: 'Palier Argent', or: 'Palier Or' }[b.tier] || b.tier}`,
-    category: 'caches_virtuelles'
-  }));
+  const collectionBadgeEntries = (collectionBadges || []).map(collectionBadgeEntry);
   const allBadgeEntries = [...scenarioBadgeEntries, ...chapterBadgeEntries, ...bookBadgeEntries, ...collectionBadgeEntries].sort((a, b) => b.date - a.date);
 
   // Regroupées par catégorie, du plus prestigieux au plus simple (même classement
@@ -9809,12 +9811,10 @@ function buildPlayerProfileHtml(player, allPlayers, completions, readChapters, b
 // pour ne jamais mélanger les deux états ; ouvre directement le zoom sur son URL.
 function publicBadgeTileHtml(b) {
   const inner = `
-    <div class="badge-circle-sm${b.imageUrl ? ' has-img' : ''}">${
-      b.imageUrl
-        ? `<img src="${b.imageUrl}" alt="" style="width:100%;height:100%;object-fit:cover;"/>`
-        : (b.icon || '🏅')
-    }</div>
-    <div class="badge-label">${escapeHtml(b.label)}</div>`;
+    ${badgeCircleHtml(b)}
+    <div class="badge-label">${escapeHtml(b.label)}</div>${
+      b.levelName ? `<div class="badge-level">${b.levelName}</div>` : ''
+    }`;
   if (!b.imageUrl) return `<div class="badge-item">${inner}</div>`;
   return `<button type="button" class="badge-item badge-item-btn" data-url="${escapeHtml(b.imageUrl)}" data-label="${escapeHtml(b.label || '')}" onclick="openImageLightbox(this.dataset.url, {caption:this.dataset.label, badge:true})">${inner}</button>`;
 }

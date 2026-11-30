@@ -70,3 +70,11 @@
 .rda-more{text-align:center;font:600 12.5px 'Nunito Sans',sans-serif;color:#6B5F46;padding:4px}
 .rda-foot{flex:none;padding:10px 16px calc(14px + env(safe-area-inset-bottom));background:#EDE0C4;border-top:1px solid rgba(120,74,28,0.18)}
 .rda-cta{width:100%;height:46px;border:0;border-radius:23px;background:#14301F;color:#F3E9CF;display:flex;align-items:center;justify-content:center;gap:8px;font:700 15px 'Nunito Sans',sans-serif;cursor:pointer}
+
+/* Médaillon dans les badges de profil : suit la largeur de la tuile */
+.badge-circle-sm.badge-coll{overflow:visible}
+.badge-coll+.badge-label{-webkit-line-clamp:2}
+.badge-level{font-size:10px;font-weight:800;color:#14301F;line-height:1.2;text-align:center}
+.badge-circle-sm .rda-em{width:92%!important;height:92%!important;box-shadow:0 2px 5px rgba(60,45,20,.3)}
+.badge-circle-sm .rda-em>div:first-child{width:80%!important;height:80%!important}
+.badge-circle-sm .rda-em>div:first-child .rda-ic{width:58%!important;height:58%!important}
