@@ -1047,6 +1047,10 @@
     scrollbar-width: none;
   }
   .carousel-track::-webkit-scrollbar { display: none; }
+  .carousel-track { cursor: grab; }
+  .carousel-track.dragging,
+  .carousel-track.auto-scrolling { scroll-snap-type: none; }
+  .carousel-track.dragging { cursor: grabbing; user-select: none; }
   .carousel-track .carousel-item { width: 180px; flex-shrink: 0; cursor: pointer; scroll-snap-align: start; }
 
   /* ── FILTRES PAR CATÉGORIE (taxonomie de contenu, au-dessus de "Toutes les
@@ -1198,6 +1202,12 @@
   .diff-facile { background: rgba(6,95,70,0.85); color: #D1FAE5; }
   .diff-inter  { background: rgba(146,64,14,0.85); color: #FEF3C7; }
   .diff-expert { background: rgba(153,27,27,0.85); color: #FEE2E2; }
+  .adv-card-cat {
+    position: absolute; top: 8px; left: 8px; z-index: 2;
+    width: 26px; height: 26px; border-radius: 50%;
+    background: rgba(26,42,26,0.68); color: #F5EDD8;
+    display: flex; align-items: center; justify-content: center;
+  }
   .adv-card-body  { padding: 12px 14px 14px; }
   .adv-card-title { font-size: 14px; font-weight: 700; color: #1A2A1A; margin-bottom: 3px; }
   .adv-card-desc  { font-size: 12px; color: #4A5A4A; line-height: 1.4; margin-bottom: 8px; }
@@ -4358,14 +4368,19 @@ function buildCarouselCard(adv) {
   // qualité pour les aventures publiées avant l'ajout des miniatures.
   const cardImgUrl = adv.cover_thumb_url || adv.cover_image_url;
   const imgHtml = cardImgUrl
-    ? `<img src="${cardImgUrl}" style="width:100%;height:100%;object-fit:cover;position:absolute;inset:0;" alt=""/>`
+    ? `<img src="${cardImgUrl}" draggable="false" style="width:100%;height:100%;object-fit:cover;position:absolute;inset:0;" alt=""/>`
     : '';
   const diffClass = adv.difficulty === 'Facile' ? 'diff-facile' : adv.difficulty === 'Intermédiaire' ? 'diff-inter' : 'diff-expert';
+  const catInfo = ADV_CATEGORY_LABELS[adv.content_type] || null;
+  const catBadgeHtml = catInfo
+    ? `<div class="adv-card-cat"><svg class="chip-ic" style="width:14px;height:14px;margin:0;"><use href="${catInfo.icon}"/></svg></div>`
+    : '';
   return `
     <div class="carousel-item" onclick="selectAdventureFromCard('${adv.id}')">
       <div class="adv-card">
         <div class="adv-card-banner" style="position:relative;height:100px;">
           ${imgHtml}
+          ${catBadgeHtml}
           <div class="adv-card-diff ${diffClass}" style="position:absolute;top:8px;right:8px;">${adv.difficulty || ''}</div>
         </div>
         <div class="adv-card-body">
@@ -4379,22 +4394,91 @@ function buildCarouselCard(adv) {
 }
 
 let _carouselAutoScrollTimer = null;
+let _carouselAutoScrollTrack = null;
+let _carouselResumeTimer = null;
 
 function stopCarouselAutoScroll() {
   if (_carouselAutoScrollTimer) { clearInterval(_carouselAutoScrollTimer); _carouselAutoScrollTimer = null; }
+  if (_carouselAutoScrollTrack) { _carouselAutoScrollTrack.classList.remove('auto-scrolling'); _carouselAutoScrollTrack = null; }
 }
 
 function startCarouselAutoScroll(track) {
   stopCarouselAutoScroll();
+  // Le scroll-snap CSS ("proximity") annule sinon chaque petit pas de +2px en
+  // le faisant retomber sur le point d'ancrage le plus proche (le début) à
+  // chaque tick, ce qui bloquait tout mouvement visible malgré un minuteur
+  // qui tournait bien (29/11/2026, bug remonté par Firmin).
+  track.classList.add('auto-scrolling');
+  _carouselAutoScrollTrack = track;
   _carouselAutoScrollTimer = setInterval(() => {
     const max = track.scrollWidth - track.clientWidth;
     if (max <= 0) return;
     if (track.scrollLeft >= max - 1) {
       track.scrollTo({ left: 0, behavior: 'smooth' });
     } else {
-      track.scrollLeft += 1;
+      track.scrollLeft += 2;
     }
-  }, 40); // ~25px/s : juste assez pour suggérer qu'on peut glisser, bien plus lent qu'avant
+  }, 30); // ~66px/s : net visuellement, reste doux
+}
+
+// Coupe l'auto-défilement pendant que le joueur interagit (doigt ou souris),
+// puis le relance tout seul après une pause — au lieu de rester éteint pour
+// toujours dès le premier contact (ce qui donnait l'impression que "ça ne
+// marche pas" après un simple clic).
+function pauseCarouselAutoScroll(track) {
+  stopCarouselAutoScroll();
+  clearTimeout(_carouselResumeTimer);
+  _carouselResumeTimer = setTimeout(() => {
+    if (track.children.length > 2) startCarouselAutoScroll(track);
+  }, 4000);
+}
+
+// Drag-to-scroll à la souris (le scroll tactile natif ne gère que le doigt —
+// sans ceci, cliquer-glisser à la souris ne fait rien ou déclenche le
+// "fantôme" de drag natif du navigateur sur les images).
+function bindCarouselDrag(track) {
+  if (track._dragBound) return;
+  track._dragBound = true;
+
+  let isMouseDown = false, dragging = false, startX = 0, startScroll = 0;
+
+  track.addEventListener('pointerdown', (e) => {
+    pauseCarouselAutoScroll(track);
+    if (e.pointerType !== 'mouse') return;
+    isMouseDown = true;
+    dragging = false;
+    startX = e.clientX;
+    startScroll = track.scrollLeft;
+  });
+
+  track.addEventListener('pointermove', (e) => {
+    if (!isMouseDown) return;
+    const dx = e.clientX - startX;
+    if (Math.abs(dx) > 3) {
+      dragging = true;
+      track.classList.add('dragging');
+    }
+    if (dragging) track.scrollLeft = startScroll - dx;
+  });
+
+  const endDrag = () => {
+    isMouseDown = false;
+    track.classList.remove('dragging');
+    // Laisse "dragging" à true un instant pour que le clic qui suit
+    // (déclenché juste après pointerup) soit bien annulé ci-dessous.
+    setTimeout(() => { dragging = false; }, 0);
+  };
+  track.addEventListener('pointerup', endDrag);
+  track.addEventListener('pointercancel', endDrag);
+  track.addEventListener('pointerleave', () => { if (isMouseDown) endDrag(); });
+
+  // Un cliqué-glissé ne doit pas aussi ouvrir la fiche de l'aventure sous le curseur.
+  track.addEventListener('click', (e) => {
+    if (dragging) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+
+  // Empêche le navigateur de démarrer son propre drag natif sur les images.
+  track.addEventListener('dragstart', (e) => e.preventDefault());
 }
 
 function renderCarousel() {
@@ -4408,16 +4492,11 @@ function renderCarousel() {
   if (!publishedOnly.length) { track.innerHTML = ''; return; }
 
   // Pas de doublement des cartes : le joueur fait défiler lui-même au doigt
-  // (scroll horizontal natif), dans les deux sens.
+  // ou à la souris, dans les deux sens, en plus de l'auto-défilement.
   track.innerHTML = publishedOnly.map(adv => buildCarouselCard(adv)).join('');
 
-  // Léger auto-défilement indicatif, arrêté définitivement dès le premier
-  // contact du joueur avec le carrousel — il garde alors le contrôle total.
   if (publishedOnly.length > 2) startCarouselAutoScroll(track);
-  if (!track._swipeStopBound) {
-    track.addEventListener('pointerdown', stopCarouselAutoScroll, { passive: true });
-    track._swipeStopBound = true;
-  }
+  bindCarouselDrag(track);
 }
 
 // ══════════════════════════════════════════
