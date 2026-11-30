@@ -576,10 +576,10 @@ textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
         <span class="nav-icon"><svg><use href="#a-pen"/></svg></span> Auteurs
       </button>
       <button class="nav-item" onclick="showPage('professor', this)">
-        <span class="nav-icon"><img src="icon-book.webp" alt="" style="width:18px;height:18px;object-fit:contain;vertical-align:-0.15em;display:inline-block;"/></span> Professeur Flint
+        <span class="nav-icon"><img src="icon-book.webp?v=2" alt="" style="width:18px;height:18px;object-fit:contain;vertical-align:-0.15em;display:inline-block;"/></span> Professeur Flint
       </button>
       <button class="nav-item" onclick="showPage('flavia-chapters', this)">
-        <span class="nav-icon"><img src="icon-book.webp" alt="" style="width:18px;height:18px;object-fit:contain;vertical-align:-0.15em;display:inline-block;"/></span> Chapitres Flavia
+        <span class="nav-icon"><img src="icon-book.webp?v=2" alt="" style="width:18px;height:18px;object-fit:contain;vertical-align:-0.15em;display:inline-block;"/></span> Chapitres Flavia
       </button>
       <button class="nav-item" id="nav-partner-qr" onclick="showPage('partner-qr', this)">
         <span class="nav-icon"><svg><use href="#a-qr"/></svg></span> QR Partenaires
@@ -1398,7 +1398,7 @@ function avatarImgTag(avatarId, alt) {
 // Par defaut la taille suit le font-size du conteneur (1em), comme un emoji.
 function iconImg(name, sizePx) {
   const dim = sizePx ? `${sizePx}px` : '1em';
-  return `<img src="icon-${name}.webp" alt="" style="width:${dim};height:${dim};object-fit:contain;vertical-align:-0.15em;display:inline-block;"/>`;
+  return `<img src="icon-${name}.webp?v=2" alt="" style="width:${dim};height:${dim};object-fit:contain;vertical-align:-0.15em;display:inline-block;"/>`;
 }
 
 // ── STATE ──
