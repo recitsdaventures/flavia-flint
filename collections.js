@@ -121,7 +121,10 @@ function emblem(c,L,size){
   const core = L===0 ? 'background:#D8D0BC;color:#9B957F;box-shadow:inset 0 2px 5px rgba(0,0,0,.18)'
     : 'background:radial-gradient(circle at 35% 28%,color-mix(in srgb,'+c.color+' 62%,#fff),'+c.color+' 55%,color-mix(in srgb,'+c.color+' 68%,#000));color:#F8EBD0;box-shadow:inset 0 2px 6px rgba(0,0,0,.4)';
   const star = L===5 ? '<div class="rda-star" style="width:'+Math.round(size*.3)+'px;height:'+Math.round(size*.3)+'px;font-size:'+Math.round(size*.15)+'px">★</div>' : '';
-  return '<div class="rda-em" style="width:'+size+'px;height:'+size+'px;background:'+RING[L]+'"><div style="width:'+inner+'px;height:'+inner+'px;border-radius:50%;display:flex;align-items:center;justify-content:center;'+core+'">'+ico('e-'+c.slug,ic,L===0?'opacity:.65':'stroke-width:1.6')+'</div>'+star+'</div>';
+  // --c : couleur des découpes dans les symboles e-* (ceux de flavia-collections.js,
+  // chargés en premier, l'emportent sur les doublons de ce fichier).
+  const cut = L===0 ? '#D8D0BC' : c.color;
+  return '<div class="rda-em" style="--c:'+cut+';--rda-bg:'+cut+';width:'+size+'px;height:'+size+'px;background:'+RING[L]+'"><div style="width:'+inner+'px;height:'+inner+'px;border-radius:50%;display:flex;align-items:center;justify-content:center;'+core+'">'+ico('e-'+c.slug,ic,L===0?'opacity:.65':'stroke-width:1.6')+'</div>'+star+'</div>';
 }
 function chip(L,c){
   if(!L) return '<span class="rda-lv rda-lv0">'+ico('rda-lock',11,'stroke-width:2.2')+' À débloquer</span>';

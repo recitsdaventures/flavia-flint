@@ -7769,6 +7769,13 @@ function badgeCircleHtml(b) {
   }</div>`;
 }
 
+// Une aventure en brouillon (parties de test) ne donne pas de badge visible dans
+// les profils ; il réapparaît si l'aventure est publiée. Pour un non-admin, la
+// base ne renvoie pas les brouillons (RLS) : c.adventures est alors null.
+function isDraftCompletion(c) {
+  return !c.adventures || c.adventures.status === 'draft';
+}
+
 // b : { imageUrl, icon, label } — forme commune aux badges de scénario
 // (adventure_completions) et aux tampons de chapitre Flavia Flint (player_unlocked_chapters).
 // idx : position de ce badge dans _allScenarioBadges — sert à le retrouver au clic
@@ -7882,7 +7889,7 @@ async function loadProfile() {
       // fois à la grille de badges ci-dessous et à l'historique des 5 dernières
       // aventures plus bas — un seul aller-retour réseau pour les deux. content_type/
       // sub_theme ajoutés pour classer le badge dans la bonne catégorie (25/10).
-      supaFetch(`adventure_completions?player_id=eq.${playerId}&select=*,adventures(title,badge_name,badge_image_url,badge_thumb_url,content_type,sub_theme)&order=completed_at.desc`)
+      supaFetch(`adventure_completions?player_id=eq.${playerId}&select=*,adventures(title,badge_name,badge_image_url,badge_thumb_url,content_type,sub_theme,status)&order=completed_at.desc`)
         .catch(e => { console.error('Erreur chargement badges scénarios:', e); return []; }),
       supaFetch(`player_unlocked_chapters?player_id=eq.${playerId}&has_been_read=eq.true&select=chapter_id,unlocked_at,flavia_chapters(title,stamp_icon,stamp_text,stamp_image_url,stamp_thumb_url)&order=unlocked_at.desc`)
         .catch(e => { console.error('Erreur chargement chapitres Flavia lus:', e); return []; }),
@@ -7979,7 +7986,7 @@ async function loadProfile() {
     // vient du Promise.all ci-dessus — déjà chargé, aucune requête ici).
     const seenAdvIds = new Set();
     const uniqueScenarioBadges = (scenarioCompletions || []).filter(c => {
-      if (!c.adventure_id || seenAdvIds.has(c.adventure_id)) return false;
+      if (!c.adventure_id || seenAdvIds.has(c.adventure_id) || isDraftCompletion(c)) return false;
       seenAdvIds.add(c.adventure_id);
       return true;
     });
@@ -9669,7 +9676,7 @@ async function openPlayerProfile(playerId) {
     const [players, allPlayers, completions, readChapters, bookCompletions, collectionBadges] = await Promise.all([
       supaFetch(`players_public?id=eq.${playerId}&select=id,pseudo,avatar_emoji,total_xp,team_name,city,bio`),
       supaFetch('players_public?select=id,total_xp&in_ranking=eq.true&order=total_xp.desc'),
-      supaFetch(`adventure_completions?player_id=eq.${playerId}&select=*,adventures(title,badge_name,badge_image_url,badge_thumb_url,content_type,sub_theme)&order=completed_at.desc`)
+      supaFetch(`adventure_completions?player_id=eq.${playerId}&select=*,adventures(title,badge_name,badge_image_url,badge_thumb_url,content_type,sub_theme,status)&order=completed_at.desc`)
         .catch(e => { console.error('Erreur chargement aventures du joueur:', e); return []; }),
       supaFetch(`player_unlocked_chapters?player_id=eq.${playerId}&has_been_read=eq.true&select=chapter_id,unlocked_at,flavia_chapters(title,stamp_icon,stamp_text,stamp_image_url,stamp_thumb_url)&order=unlocked_at.desc`)
         .catch(e => { console.error('Erreur chargement chapitres du joueur:', e); return []; }),
@@ -9713,7 +9720,7 @@ function buildPlayerProfileHtml(player, allPlayers, completions, readChapters, b
 
   const seenAdvIds = new Set();
   const uniqueCompletions = (completions || []).filter(c => {
-    if (!c.adventure_id || seenAdvIds.has(c.adventure_id)) return false;
+    if (!c.adventure_id || seenAdvIds.has(c.adventure_id) || isDraftCompletion(c)) return false;
     seenAdvIds.add(c.adventure_id);
     return true;
   });
