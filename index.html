@@ -1205,7 +1205,7 @@
   .adv-card-cat {
     position: absolute; top: 8px; left: 8px; z-index: 2;
     width: 34px; height: 34px; border-radius: 50%;
-    background: var(--beige-light);
+    border: 2px solid #fff; box-sizing: border-box; color: #fff;
     display: flex; align-items: center; justify-content: center;
     box-shadow: 0 1px 4px rgba(0,0,0,0.3);
   }
@@ -4389,12 +4389,12 @@ function buildCarouselCard(adv) {
     : '';
   const diffClass = adv.difficulty === 'Facile' ? 'diff-facile' : adv.difficulty === 'Intermédiaire' ? 'diff-inter' : 'diff-expert';
   const catInfo = ADV_CATEGORY_LABELS[adv.content_type] || null;
-  // Même couleur que le pictogramme de cette aventure sur la carte
-  // (FlaviaMarkers.CATEGORIES, via advMarkerCategory) — demandé par Firmin
-  // pour que le badge du carrousel corresponde visuellement à la carte.
+  // Même pastille que sur la carte (FlaviaMarkers.icon/.ff-mk) : rond plein
+  // de la couleur de catégorie, icône blanche dessus — pas un simple fond
+  // beige avec icône colorée (retour de Firmin, 30/11/2026).
   const catColor = (window.FlaviaMarkers && FlaviaMarkers.CATEGORIES[advMarkerCategory(adv)] || {}).color || 'var(--terra)';
   const catBadgeHtml = catInfo
-    ? `<div class="adv-card-cat" style="color:${catColor};"><svg class="chip-ic" style="width:18px;height:18px;margin:0;"><use href="${catInfo.icon}"/></svg></div>`
+    ? `<div class="adv-card-cat" style="background:${catColor};--c:${catColor};"><svg class="chip-ic" style="width:18px;height:18px;margin:0;"><use href="${catInfo.icon}"/></svg></div>`
     : '';
   return `
     <div class="carousel-item" onclick="selectAdventureFromCard('${adv.id}')">
