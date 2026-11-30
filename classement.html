@@ -151,6 +151,13 @@ function cleanRankName(xp) {
   return getRankName(xp).replace(/[👑🏆🗝️🏹⚔️🧭🌱]/gu, '').trim();
 }
 
+// Les noms saisis par les joueurs sont neutralisés avant d'entrer dans la page
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+const safePlayer = p => p && Object.fromEntries(['pseudo', 'avatar_emoji', 'team_name', 'city']
+  .map(k => [k, p[k] ? escapeHtml(p[k]) : p[k]]));
+
 function formatDuration(seconds) {
   const s = seconds || 0;
   const mins = Math.floor(s / 60);
@@ -183,10 +190,11 @@ async function loadRanking() {
 
   try {
     if (currentTab === 'general') {
-      const players = await get('players', '?select=pseudo,avatar_emoji,total_xp,city,team_name&order=total_xp.desc&limit=20');
+      const players = await get('players_public', '?select=pseudo,avatar_emoji,total_xp,city,team_name&in_ranking=eq.true&order=total_xp.desc&limit=20');
       if (!players.length) { showEmpty('Aucun joueur encore — sois le premier ! 🏆'); return; }
 
-      tbody.innerHTML = players.map((p, i) => {
+      tbody.innerHTML = players.map((row, i) => {
+        const p = { ...row, ...safePlayer(row) };
         const displayName = p.team_name ? `🏴‍☠️ ${p.team_name}` : (p.pseudo || 'Aventurier');
         const displaySub  = p.team_name
           ? `${p.pseudo || 'Aventurier'} · ${cleanRankName(p.total_xp)}${p.city ? ' · '+p.city : ''}`
@@ -203,8 +211,13 @@ async function loadRanking() {
       }).join('');
 
     } else if (currentTab === 'flavia') {
-      const completions = await get('adventure_completions',
-        '?select=total_duration_seconds,total_xp_earned,players!player_id(pseudo,avatar_emoji,team_name),adventures(title,emoji)&order=total_duration_seconds.asc&limit=100');
+      const [rows, ranked] = await Promise.all([
+        get('adventure_completions',
+          '?select=player_id,total_duration_seconds,total_xp_earned,adventures(title,emoji)&order=total_duration_seconds.asc&limit=200'),
+        get('players_public', '?in_ranking=eq.true&select=id,pseudo,avatar_emoji,team_name')
+      ]);
+      const byId = Object.fromEntries(ranked.map(p => [p.id, p]));
+      const completions = rows.filter(c => byId[c.player_id]).map(c => ({ ...c, players: safePlayer(byId[c.player_id]) }));
       if (!completions.length) { showEmpty('Aucune aventure terminée encore !'); return; }
 
       const byAdventure = {};
@@ -235,8 +248,13 @@ async function loadRanking() {
 
     } else if (currentTab === 'professor') {
       // book_participations n'a pas de colonne durée en base : calculée côté client
-      const parts = await get('book_participations',
-        '?status=eq.completed&select=team_name,team_size,started_at,completed_at,xp_earned,professor_flint_books(title)&order=completed_at.desc&limit=100');
+      const [rows, excluded] = await Promise.all([
+        get('book_participations',
+          '?status=eq.completed&select=player_id,team_name,team_size,started_at,completed_at,xp_earned,professor_flint_books(title)&order=completed_at.desc&limit=100'),
+        get('players_public', '?in_ranking=eq.false&select=id')
+      ]);
+      const excludedIds = new Set(excluded.map(p => p.id));
+      const parts = rows.filter(p => !excludedIds.has(p.player_id));
       if (!parts.length) { showEmpty('Aucun livre terminé encore — commandez le vôtre ! 📖'); return; }
 
       const withDuration = parts
@@ -256,7 +274,7 @@ async function loadRanking() {
         <tr style="background:${i%2===0?'white':'#FAF7F2'};">
           <td style="font-size:16px;font-weight:700;">${i+1}</td>
           <td class="row-name" style="color:${i<3?'#8B6010':'#3D2B1F'};font-weight:${i<3?'700':'400'};">
-            ${p.team_name || 'Équipe'}
+            ${escapeHtml(p.team_name || 'Équipe')}
             <div class="row-sub">${p.professor_flint_books?.title || ''} · ${p.team_size || 1} joueur${p.team_size > 1 ? 's' : ''} · ⏱ ${formatDuration(p.durationSeconds)}</div>
           </td>
           <td style="font-size:16px;font-weight:700;color:#8B6010;">${p.xp_earned || 0}</td>

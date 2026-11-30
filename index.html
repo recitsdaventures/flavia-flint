@@ -5054,6 +5054,18 @@ async function attemptCacheValidation() {
   if (btn) { btn.disabled = true; btn.textContent = 'Validation...'; }
 
   try {
+    // Total lu AVANT l'enregistrement : la base crédite elle-même les XP à ce
+    // moment-là, le lire après les compterait deux fois à l'écran.
+    let baseXp = currentPlayer.total_xp || 0;
+    if (cache.xp_reward) {
+      try {
+        const fresh = await supaFetch(`players?id=eq.${userId}&select=total_xp`);
+        baseXp = fresh?.[0]?.total_xp ?? baseXp;
+      } catch (e) {
+        if (!isOfflineError(e)) throw e;
+      }
+    }
+
     // "return=minimal" ajouté le 27/10 (cf. bug corrigé le même jour dans
     // supaFetch() : un POST réussi mais à corps vide faisait planter
     // res.json(), ce qui faisait croire à un échec de validation alors que
@@ -5070,13 +5082,6 @@ async function attemptCacheValidation() {
     if (!isCacheDiscovered(cache.id)) cacheDiscoveries.push({ cache_id: cache.id });
 
     if (cache.xp_reward) {
-      let baseXp = currentPlayer.total_xp || 0;
-      try {
-        const fresh = await supaFetch(`players?id=eq.${userId}&select=total_xp`);
-        baseXp = fresh?.[0]?.total_xp ?? baseXp;
-      } catch (e) {
-        if (!isOfflineError(e)) throw e;
-      }
       const newXp = baseXp + cache.xp_reward;
       await trySupaWrite(`players?id=eq.${userId}`, {
         method: 'PATCH', prefer: 'return=minimal', body: { total_xp: newXp }
@@ -5271,7 +5276,7 @@ async function showBookDetail(bookId) {
   } else {
     actionHtml = `
       <div style="background:#FFF7F4;border:2px solid #C4622D;border-radius:14px;padding:16px;text-align:center;margin-bottom:12px;">
-        <div style="font-size:13px;color:#374151;">Participation en cours${participation.team_name ? ' — équipe ' + participation.team_name : ''}</div>
+        <div style="font-size:13px;color:#374151;">Participation en cours${participation.team_name ? ' — équipe ' + escapeHtml(participation.team_name) : ''}</div>
       </div>
       <button class="btn-primary" onclick="openBookScanner('${book.id}')" style="width:100%;">📷 Scanner le QR de fin</button>`;
   }
@@ -6791,8 +6796,8 @@ function openImageLightbox(url, opts) {
   overlay.id = 'image-lightbox';
   overlay.innerHTML = `
     <button type="button" class="lightbox-close" onclick="closeImageLightbox()">✕</button>
-    <div class="lightbox-stage"><img id="lightbox-img" class="${opts.badge ? 'lightbox-img-badge' : ''}" src="${url}" alt=""/></div>
-    ${opts.caption ? `<div class="lightbox-caption">${opts.caption}</div>` : ''}
+    <div class="lightbox-stage"><img id="lightbox-img" class="${opts.badge ? 'lightbox-img-badge' : ''}" src="${escapeHtml(url)}" alt=""/></div>
+    ${opts.caption ? `<div class="lightbox-caption">${escapeHtml(opts.caption)}</div>` : ''}
     ${opts.hotspot ? '<div class="lightbox-hint">👆 Touche le détail que tu as trouvé</div>' : ''}`;
   document.body.appendChild(overlay);
   document.body.style.overflow = 'hidden';
@@ -6960,7 +6965,10 @@ async function renderRewardMode() {
         console.error('Erreur vérification complétion existante:', e);
         isFirstCompletion = false; // par prudence, en cas d'erreur réseau on n'attribue pas
       }
-      trySupaWrite('adventure_completions', {
+      const givesCompasses = isFirstCompletion && currentAdv.content_type !== 'tresors_oublies';
+      // Solde lu AVANT l'enregistrement : la base crédite elle-même les boussoles
+      const compassesBefore = givesCompasses ? await readCompassBalance(userId) : null;
+      await trySupaWrite('adventure_completions', {
         method: 'POST',
         prefer: 'resolution=merge-duplicates',
         body: {
@@ -6979,7 +6987,7 @@ async function renderRewardMode() {
         // oubliés (boîtes physiques) ont déjà leur propre récompense (XP +
         // progression de collection) et ne touchent pas à cette monnaie.
         if (currentAdv.content_type !== 'tresors_oublies') {
-          awardCompasses(userId, COMPASS_PER_ADVENTURE);
+          awardCompasses(userId, COMPASS_PER_ADVENTURE, compassesBefore);
           compassesEarned = COMPASS_PER_ADVENTURE;
         }
       } else {
@@ -7231,6 +7239,12 @@ async function markAsShared(xpAmount) {
     try {
       const fresh = await supaFetch(`players?id=eq.${currentPlayer.id}&select=total_xp`);
       const newXp = (fresh?.[0]?.total_xp || 0) + xp;
+      if (await recordXpClaim('share', currentAdv.id) === 'already') {
+        sharedAdventures.push(currentAdv.id);
+        localStorage.setItem('ff_shared_adventures', JSON.stringify(sharedAdventures));
+        showToast('Tu as déjà partagé cette aventure !');
+        return;
+      }
       await supaFetch(`players?id=eq.${currentPlayer.id}`, {
         method: 'PATCH',
         prefer: 'return=minimal',
@@ -7239,6 +7253,8 @@ async function markAsShared(xpAmount) {
       currentPlayer.total_xp = newXp;
     } catch(e) {
       console.error('Erreur crédit XP partage:', e);
+      showToast('Points non crédités pour le moment, réessaie.');
+      return;
     }
   }
 
@@ -7259,6 +7275,25 @@ async function markAsShared(xpAmount) {
   showToast(`🎉 +${xp} XP pour le partage !`);
 }
 
+
+// Trace côté serveur d'un bonus (partage, réseaux sociaux) : la base calcule le
+// montant et le crédite, une seule fois. 'already' = déjà réclamé.
+async function recordXpClaim(kind, ref) {
+  try {
+    await supaFetch('player_xp_claims', {
+      method: 'POST',
+      prefer: 'return=minimal',
+      body: { player_id: currentPlayer.id, kind, ref }
+    });
+    return 'ok';
+  } catch (e) {
+    const msg = String(e?.message || '');
+    if (msg.includes('23505')) return 'already';
+    // Règle serveur pas encore installée : le crédit direct reste seul actif
+    if (/PGRST205|42P01/.test(msg)) return 'ok';
+    throw e;
+  }
+}
 
 // ── SAUVEGARDE PROGRESSION ──
 async function saveProgress(step, xpOverride) {
@@ -7532,7 +7567,7 @@ function badgeTileHtml(b, idx) {
         ? `<img src="${b.imageUrl}" alt="" style="width:100%;height:100%;object-fit:cover;"/>`
         : (b.icon || '🏅')
     }</div>
-    <div class="badge-label">${b.label}</div>`;
+    <div class="badge-label">${escapeHtml(b.label)}</div>`;
   return b.imageUrl
     ? `<button type="button" class="badge-item badge-item-btn" onclick="openBadgeZoom(${idx})">${inner}</button>`
     : `<div class="badge-item">${inner}</div>`;
@@ -7627,7 +7662,7 @@ async function loadProfile() {
       distanceRows
     ] = await Promise.all([
       supaFetch(`players?id=eq.${playerId}`),
-      supaFetch('players_public?select=id,total_xp&order=total_xp.desc'),
+      supaFetch('players_public?select=id,total_xp&in_ranking=eq.true&order=total_xp.desc'),
       supaFetch(`player_titles?player_id=eq.${playerId}&select=*,titles(name,category,level,icon,image_url,description)&order=unlocked_at.desc`)
         .catch(e => { console.error('Erreur chargement titres:', e); return []; }),
       supaFetch(`player_progress?player_id=eq.${playerId}&completed=eq.true&select=step_id,adventure_id`)
@@ -7685,20 +7720,20 @@ async function loadProfile() {
     const pseudo   = currentPlayer.pseudo || 'Aventurier';
     const rankLine = `${getRankIcon(xp)} ${getRankName(xp)}`;
     const cityLine = currentPlayer.city
-      ? `<div style="color:rgba(255,255,255,0.5);font-size:12px;margin-top:4px;">📍 ${currentPlayer.city}</div>`
+      ? `<div style="color:rgba(255,255,255,0.5);font-size:12px;margin-top:4px;">📍 ${escapeHtml(currentPlayer.city)}</div>`
       : '';
     document.getElementById('profile-identity-block').innerHTML = currentPlayer.team_name
       ? `
-        <div class="profile-name">🏴‍☠️ ${currentPlayer.team_name}</div>
+        <div class="profile-name">🏴‍☠️ ${escapeHtml(currentPlayer.team_name)}</div>
         <div class="profile-pseudo" style="display:flex;align-items:center;justify-content:center;gap:6px;">
-          ${pseudo} · ${rankLine}
+          ${escapeHtml(pseudo)} · ${rankLine}
           <button onclick="editPseudo()" title="Modifier le pseudo" style="background:rgba(255,255,255,0.15);border:none;border-radius:50%;width:20px;height:20px;color:white;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">✏️</button>
         </div>
         ${cityLine}
         ${equippedTitleHtml}`
       : `
         <div style="display:flex;align-items:center;justify-content:center;gap:6px;">
-          <div class="profile-name">${pseudo}</div>
+          <div class="profile-name">${escapeHtml(pseudo)}</div>
           <button onclick="editPseudo()" title="Modifier le pseudo" style="background:rgba(255,255,255,0.15);border:none;border-radius:50%;width:24px;height:24px;color:white;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;">✏️</button>
         </div>
         <div class="profile-pseudo">${rankLine}</div>
@@ -8134,9 +8169,9 @@ function renderBioSectionHtml(player) {
   const crewHtml  = crewData.length > 0
     ? crewData.map(m => `
         <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #F0EDE4;">
-          <span style="font-size:11px;font-weight:600;color:#C4622D;min-width:80px;">${m.role || ''}</span>
-          <span style="font-size:13px;font-weight:600;color:#1A2A1A;">${m.name || ''}</span>
-          ${m.age ? `<span style="font-size:11px;color:#374151;margin-left:auto;">${m.age} ans</span>` : ''}
+          <span style="font-size:11px;font-weight:600;color:#C4622D;min-width:80px;">${escapeHtml(m.role || '')}</span>
+          <span style="font-size:13px;font-weight:600;color:#1A2A1A;">${escapeHtml(m.name || '')}</span>
+          ${m.age ? `<span style="font-size:11px;color:#374151;margin-left:auto;">${escapeHtml(m.age)} ans</span>` : ''}
         </div>`).join('')
     : '<div style="font-size:13px;color:#374151;font-style:italic;">Aucun équipage défini</div>';
 
@@ -8156,7 +8191,7 @@ function renderBioSectionHtml(player) {
             <span style="font-size:16px;">👥</span>
             <div>
               <div style="font-size:11px;color:#374151;">Équipe</div>
-              <div style="font-size:14px;font-weight:600;color:#1A2A1A;" id="profile-team-name">${player.team_name || 'Pas encore défini'}</div>
+              <div style="font-size:14px;font-weight:600;color:#1A2A1A;" id="profile-team-name">${escapeHtml(player.team_name || 'Pas encore défini')}</div>
             </div>
           </div>
           <div style="border-top:1px solid #F0EDE4;padding-top:10px;">
@@ -8175,7 +8210,7 @@ function renderBioSectionHtml(player) {
         <div style="display:flex;flex-direction:column;gap:12px;">
           <div>
             <label style="font-size:12px;font-weight:600;color:#1A2A1A;display:block;margin-bottom:4px;">Nom de l'équipe / famille</label>
-            <input type="text" id="edit-team-name" value="${player.team_name || ''}"
+            <input type="text" id="edit-team-name" value="${escapeHtml(player.team_name || '')}"
               placeholder="Ex : La famille Dupont, Les Petits Explorateurs..."
               style="width:100%;padding:10px 12px;border:1.5px solid #D4C5A9;border-radius:10px;font-size:14px;box-sizing:border-box;"/>
           </div>
@@ -8195,12 +8230,12 @@ function renderBioSectionHtml(player) {
           <div>
             <label style="font-size:12px;font-weight:600;color:#1A2A1A;display:block;margin-bottom:4px;">Bio publique <span style="font-weight:400;color:#374151;">(visible par tous)</span></label>
             <textarea id="edit-bio" maxlength="150" oninput="updateBioCharCount()" placeholder="Présente-toi aux autres aventuriers ! D'où viens-tu, qu'est-ce qui te passionne..."
-              style="width:100%;padding:10px 12px;border:1.5px solid #D4C5A9;border-radius:10px;font-size:13px;resize:none;height:80px;box-sizing:border-box;font-family:inherit;">${bio}</textarea>
+              style="width:100%;padding:10px 12px;border:1.5px solid #D4C5A9;border-radius:10px;font-size:13px;resize:none;height:80px;box-sizing:border-box;font-family:inherit;">${escapeHtml(bio)}</textarea>
             <div style="font-size:11px;color:#374151;text-align:right;margin-top:2px;" id="bio-char-count">${bioLength}/150</div>
           </div>
           <div>
             <label style="font-size:12px;font-weight:600;color:#1A2A1A;display:block;margin-bottom:4px;">Pseudo</label>
-            <input type="text" id="edit-pseudo" value="${player.pseudo || ''}"
+            <input type="text" id="edit-pseudo" value="${escapeHtml(player.pseudo || '')}"
               style="width:100%;padding:10px 12px;border:1.5px solid #D4C5A9;border-radius:10px;font-size:14px;box-sizing:border-box;"/>
           </div>
           <div style="display:flex;gap:8px;">
@@ -8243,10 +8278,10 @@ function addCrewMemberRow(member, index) {
   div.style.cssText = 'background:#F9F7F4;border-radius:10px;padding:10px;border:1px solid #E5D9C0;';
   div.innerHTML = `
     <div style="display:grid;grid-template-columns:1fr 80px auto;gap:8px;align-items:center;">
-      <input type="text" placeholder="Prénom" value="${member.name || ''}"
+      <input type="text" placeholder="Prénom" value="${escapeHtml(member.name || '')}"
         id="crew-name-${index}"
         style="padding:8px 10px;border:1px solid #D4C5A9;border-radius:8px;font-size:13px;"/>
-      <input type="number" placeholder="Âge" min="1" max="99" value="${member.age || ''}"
+      <input type="number" placeholder="Âge" min="1" max="99" value="${escapeHtml(member.age || '')}"
         id="crew-age-${index}"
         style="padding:8px 10px;border:1px solid #D4C5A9;border-radius:8px;font-size:13px;text-align:center;"/>
       <button type="button" onclick="removeCrewMember(${index})" style="
@@ -8430,6 +8465,13 @@ async function claimSocialXp(platform) {
     const fresh = await supaFetch(`players?id=eq.${currentPlayer.id}&select=total_xp`);
     const currentXp = fresh?.[0]?.total_xp || 0;
     const newXp = currentXp + socialXp;
+    if (await recordXpClaim('social', platform) === 'already') {
+      claimed[platform] = true;
+      localStorage.setItem('ff_social_claimed', JSON.stringify(claimed));
+      updateSocialButtons();
+      showToast('Tu as déjà réclamé ces XP !');
+      return;
+    }
     await supaFetch(`players?id=eq.${currentPlayer.id}`, {
       method: 'PATCH',
       prefer: 'return=minimal',
@@ -8920,7 +8962,7 @@ async function searchAndAddFriend() {
 
   try {
     const players = await supaFetch(
-      `players_public?pseudo=ilike.*${encodeURIComponent(pseudo)}*&select=id,pseudo,avatar_emoji,total_xp,city&limit=5`
+      `players_public?pseudo=ilike.*${encodeURIComponent(pseudo)}*&in_ranking=eq.true&select=id,pseudo,avatar_emoji,total_xp,city&limit=5`
     );
 
     if (!players.length) {
@@ -8932,10 +8974,10 @@ async function searchAndAddFriend() {
       <div style="display:flex;align-items:center;gap:10px;padding:10px;background:#F5EDD8;border-radius:10px;margin-top:6px;">
         <div style="width:36px;height:36px;border-radius:50%;background:#2D4A2D;overflow:hidden;display:flex;align-items:center;justify-content:center;">${avatarImgTag(p.avatar_emoji)}</div>
         <div style="flex:1;">
-          <div style="font-size:14px;font-weight:700;color:#1A2A1A;">${p.pseudo}</div>
-          <div style="font-size:12px;color:#374151;">${p.city || ''} · ${p.total_xp || 0} XP</div>
+          <div style="font-size:14px;font-weight:700;color:#1A2A1A;">${escapeHtml(p.pseudo)}</div>
+          <div style="font-size:12px;color:#374151;">${escapeHtml(p.city || '')} · ${p.total_xp || 0} XP</div>
         </div>
-        <button onclick="addFriend('${p.id}','${(p.pseudo || '').replace(/'/g,"\\'")}')" style="
+        <button data-pseudo="${escapeHtml(p.pseudo || '')}" onclick="addFriend('${p.id}', this.dataset.pseudo)" style="
           padding:7px 12px;background:#C4622D;color:white;
           border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">
           + Ajouter
@@ -8978,7 +9020,7 @@ async function loadFriendsScores(friendIds, userId) {
     const allIds = [...new Set([...friendIds, userId])].filter(Boolean);
     console.log('[loadFriendsScores] IDs interrogés:', allIds);
     if (!allIds.length) { console.warn('[loadFriendsScores] Aucun ID à interroger, abandon.'); return; }
-    const query = `players_public?id=in.(${allIds.join(',')})&select=id,pseudo,avatar_emoji,total_xp,city&order=total_xp.desc`;
+    const query = `players_public?id=in.(${allIds.join(',')})&in_ranking=eq.true&select=id,pseudo,avatar_emoji,total_xp,city&order=total_xp.desc`;
     console.log('[loadFriendsScores] requête Supabase:', query);
     const players = await supaFetch(query);
     console.log('[loadFriendsScores] réponse Supabase:', players?.length, players);
@@ -9019,9 +9061,9 @@ async function loadFriendsScores(friendIds, userId) {
           </div>
           <div style="flex:1;min-width:0;">
             <div style="font-size:15px;font-weight:${isMe?'700':'600'};color:${isMe?'#C4622D':'#1A2A1A'};">
-              ${isMe ? '⭐ Toi' : p.pseudo}
+              ${isMe ? '⭐ Toi' : escapeHtml(p.pseudo)}
             </div>
-            <div style="font-size:12px;color:#374151;">${p.city || ''}</div>
+            <div style="font-size:12px;color:#374151;">${escapeHtml(p.city || '')}</div>
           </div>
           <div style="text-align:right;">
             <div style="font-size:16px;font-weight:800;color:#E8A020;">${p.total_xp || 0}</div>
@@ -9103,9 +9145,9 @@ async function loadScenarioLeaderboard(adventureId) {
   listEl.innerHTML = '<div style="text-align:center;padding:20px;color:#374151;">Chargement...</div>';
 
   try {
-    const query = `adventure_completions?adventure_id=eq.${adventureId}&select=*&order=total_duration_seconds.asc&limit=20`;
+    const query = `adventure_completions?adventure_id=eq.${adventureId}&select=*&order=total_duration_seconds.asc&limit=200`;
     console.log('[loadScenarioLeaderboard] requête Supabase:', query);
-    const completions = await supaFetch(query);
+    let completions = await supaFetch(query);
     console.log('[loadScenarioLeaderboard] réponse Supabase:', completions?.length, completions);
 
     // Pseudo/avatar/ville des autres joueurs : passent par la vue
@@ -9115,10 +9157,12 @@ async function loadScenarioLeaderboard(adventureId) {
     const otherIds = [...new Set(completions.map(c => c.player_id).filter(Boolean))];
     const playersById = {};
     if (otherIds.length) {
-      const profiles = await supaFetch(`players_public?id=in.(${otherIds.join(',')})&select=id,pseudo,avatar_emoji,city`);
+      const profiles = await supaFetch(`players_public?id=in.(${otherIds.join(',')})&in_ranking=eq.true&select=id,pseudo,avatar_emoji,city`);
       profiles.forEach(p => { playersById[p.id] = p; });
     }
-    completions.forEach(c => { c.players = playersById[c.player_id] || null; });
+    // Les comptes masqués du classement (admins, tests, sans nom) sont écartés
+    completions = completions.filter(c => playersById[c.player_id]).slice(0, 20);
+    completions.forEach(c => { c.players = playersById[c.player_id]; });
 
     // Podium en haut = top 3 le plus rapide sur CE scénario (temps chrono, pas XP)
     const podiumTop3 = completions.slice(0, 3).map(c => ({
@@ -9163,8 +9207,8 @@ async function loadScenarioLeaderboard(adventureId) {
             ${avatarImgTag(c.players?.avatar_emoji)}
           </div>
           <div style="flex:1;">
-            <div style="font-size:15px;font-weight:600;color:#1A2A1A;">${c.players?.pseudo || 'Aventurier'}</div>
-            <div style="font-size:12px;color:#374151;">${c.players?.city || ''}</div>
+            <div style="font-size:15px;font-weight:600;color:#1A2A1A;">${escapeHtml(c.players?.pseudo || 'Aventurier')}</div>
+            <div style="font-size:12px;color:#374151;">${escapeHtml(c.players?.city || '')}</div>
           </div>
           <div style="text-align:right;">
             <div style="font-size:17px;font-weight:800;color:#2D4A2D;">⏱ ${timeStr}</div>
@@ -9194,7 +9238,7 @@ async function renderRankingRows(userId) {
 
   try {
     // Fetch tous les joueurs triés par XP
-    let query = 'players_public?select=id,pseudo,avatar_emoji,total_xp,team_name&order=total_xp.desc';
+    let query = 'players_public?select=id,pseudo,avatar_emoji,total_xp,team_name&in_ranking=eq.true&order=total_xp.desc';
     if (rankingSearchQuery.trim()) {
       query += `&pseudo=ilike.*${encodeURIComponent(rankingSearchQuery.trim())}*`;
     }
@@ -9351,9 +9395,9 @@ function renderRankRow(player, isMe) {
       </div>
       <div style="flex:1;">
         <div style="font-size:14px;font-weight:700;color:var(--text-dark);">
-          ${player.team_name ? `🏴‍☠️ ${player.team_name}` : (player.pseudo || 'Aventurier')}${isMe ? ' <span style="color:var(--terra);font-size:11px;">← Toi</span>' : ''}
+          ${player.team_name ? `🏴‍☠️ ${escapeHtml(player.team_name)}` : escapeHtml(player.pseudo || 'Aventurier')}${isMe ? ' <span style="color:var(--terra);font-size:11px;">← Toi</span>' : ''}
         </div>
-        <div style="font-size:11px;color:#374151;">${player.team_name ? `${player.pseudo || 'Aventurier'} · ${player.subvalue || ''}` : (player.subvalue || '')}</div>
+        <div style="font-size:11px;color:#374151;">${player.team_name ? `${escapeHtml(player.pseudo || 'Aventurier')} · ${player.subvalue || ''}` : (player.subvalue || '')}</div>
       </div>
       <div style="font-size:14px;font-weight:800;color:var(--amber);white-space:nowrap;">${player.value}</div>
     </div>`;
@@ -9371,7 +9415,7 @@ function renderPodiumSlot(player, { left, top, width, height, textTop, textColor
        </div>`;
   const text = player
     ? `<div onclick="openPlayerProfile('${player.id}')" style="position:absolute;left:${textLeft}%;top:${textTop}%;transform:translateX(-50%);width:30%;text-align:center;line-height:1.3;cursor:pointer;">
-         <div style="font-size:11px;font-weight:700;color:var(--text-dark);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${player.pseudo || '?'}</div>
+         <div style="font-size:11px;font-weight:700;color:var(--text-dark);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(player.pseudo || '?')}</div>
          <div style="font-size:11px;font-weight:800;color:${textColor};">${player.podiumValue || ''}</div>
        </div>`
     : `<div style="position:absolute;left:${textLeft}%;top:${textTop}%;transform:translateX(-50%);width:30%;text-align:center;font-size:11px;font-weight:600;line-height:1.3;color:rgba(26,42,26,0.35);">- - -</div>`;
@@ -9422,7 +9466,7 @@ async function openPlayerProfile(playerId) {
   try {
     const [players, allPlayers, completions, readChapters, bookCompletions, collectionBadges] = await Promise.all([
       supaFetch(`players_public?id=eq.${playerId}&select=id,pseudo,avatar_emoji,total_xp,team_name,city,bio`),
-      supaFetch('players_public?select=id,total_xp&order=total_xp.desc'),
+      supaFetch('players_public?select=id,total_xp&in_ranking=eq.true&order=total_xp.desc'),
       supaFetch(`adventure_completions?player_id=eq.${playerId}&select=*,adventures(title,badge_name,badge_image_url,badge_thumb_url,content_type,sub_theme)&order=completed_at.desc`)
         .catch(e => { console.error('Erreur chargement aventures du joueur:', e); return []; }),
       supaFetch(`player_unlocked_chapters?player_id=eq.${playerId}&has_been_read=eq.true&select=chapter_id,unlocked_at,flavia_chapters(title,stamp_icon,stamp_text,stamp_image_url,stamp_thumb_url)&order=unlocked_at.desc`)
@@ -9581,9 +9625,7 @@ function publicBadgeTileHtml(b) {
     }</div>
     <div class="badge-label">${escapeHtml(b.label)}</div>`;
   if (!b.imageUrl) return `<div class="badge-item">${inner}</div>`;
-  const safeUrl   = b.imageUrl.replace(/'/g, "\\'");
-  const safeLabel = (b.label || '').replace(/'/g, "\\'");
-  return `<button type="button" class="badge-item badge-item-btn" onclick="openImageLightbox('${safeUrl}', {caption:'${safeLabel}', badge:true})">${inner}</button>`;
+  return `<button type="button" class="badge-item badge-item-btn" data-url="${escapeHtml(b.imageUrl)}" data-label="${escapeHtml(b.label || '')}" onclick="openImageLightbox(this.dataset.url, {caption:this.dataset.label, badge:true})">${inner}</button>`;
 }
 
 // ══════════════════════════════════════════
@@ -9596,11 +9638,21 @@ function updateCompassBalanceDisplay(balance) {
   if (story) story.innerHTML = `${iconImg('compass')} ${balance}`;
 }
 
-async function awardCompasses(userId, amount) {
-  if (!userId || !amount) return;
+async function readCompassBalance(userId) {
   try {
     const rows = await supaFetch(`players?id=eq.${userId}&select=compass_balance`);
-    const newBalance = (rows[0]?.compass_balance || 0) + amount;
+    return rows[0]?.compass_balance || 0;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function awardCompasses(userId, amount, balanceBefore = null) {
+  if (!userId || !amount) return;
+  try {
+    const base = balanceBefore ?? await readCompassBalance(userId);
+    if (base === null) return;
+    const newBalance = base + amount;
     await supaFetch(`players?id=eq.${userId}`, {
       method: 'PATCH',
       prefer: 'return=minimal',
@@ -10074,45 +10126,21 @@ async function handleBookQR(data) {
 
 // ── QR CODES PARTENAIRES (badges collector chez nos partenaires) ──
 async function handlePartnerQR(qrData) {
+  const code = (qrData || '').trim();
+  if (!code.startsWith('RA-')) return false; // format des codes créés dans l'admin
+
+  if (!currentPlayer?.id || isGuest()) {
+    showToast('Connecte-toi pour collecter ce badge !');
+    return true;
+  }
+
   try {
-    const results = await supaFetch(`partner_qr_codes?qr_code=eq.${encodeURIComponent((qrData || '').trim())}&is_active=eq.true&select=*`);
-    if (!results.length) return false;
+    // Le serveur vérifie le code, enregistre le badge et crédite les XP
+    const partnerQR = await supaFetch('rpc/collect_partner_badge', { method: 'POST', body: { p_code: code } });
+    if (!partnerQR) return false;
 
-    const partnerQR = results[0];
-    const userId = currentPlayer?.id;
-
-    if (!userId || isGuest()) {
-      showToast('Connecte-toi pour collecter ce badge !');
-      return true;
-    }
-
-    // Vérifier si déjà collecté
-    const existing = await supaFetch(
-      `player_partner_badges?player_id=eq.${userId}&partner_qr_id=eq.${partnerQR.id}&select=id`
-    );
-
-    if (existing.length > 0) {
-      showPartnerBadgeResult(partnerQR, true);
-      return true;
-    }
-
-    // Enregistrer le badge
-    await supaFetch('player_partner_badges', {
-      method: 'POST',
-      body: { player_id: userId, partner_qr_id: partnerQR.id },
-      prefer: 'return=minimal'
-    });
-
-    // Ajouter les XP
-    const newXp = (currentPlayer.total_xp || 0) + (partnerQR.xp_reward || 0);
-    await supaFetch(`players?id=eq.${userId}`, {
-      method: 'PATCH',
-      body: { total_xp: newXp },
-      prefer: 'return=minimal'
-    });
-    currentPlayer.total_xp = newXp;
-
-    showPartnerBadgeResult(partnerQR, false);
+    if (!partnerQR.already) currentPlayer.total_xp = (currentPlayer.total_xp || 0) + (partnerQR.xp_reward || 0);
+    showPartnerBadgeResult(partnerQR, partnerQR.already);
     return true;
 
   } catch(e) {
@@ -10310,8 +10338,8 @@ async function showAdventureRanking(advId, advTitle) {
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
 
   try {
-    const results = await supaFetch(
-      `adventure_completions?adventure_id=eq.${advId}&select=*&order=total_duration_seconds.asc&limit=50`
+    let results = await supaFetch(
+      `adventure_completions?adventure_id=eq.${advId}&select=*&order=total_duration_seconds.asc&limit=200`
     );
 
     // Pseudo/avatar via la vue publique plutôt qu'un join direct sur
@@ -10320,10 +10348,11 @@ async function showAdventureRanking(advId, advTitle) {
       const otherIds = [...new Set(results.map(r => r.player_id).filter(Boolean))];
       const playersById = {};
       if (otherIds.length) {
-        const profiles = await supaFetch(`players_public?id=in.(${otherIds.join(',')})&select=id,pseudo,avatar_emoji`);
+        const profiles = await supaFetch(`players_public?id=in.(${otherIds.join(',')})&in_ranking=eq.true&select=id,pseudo,avatar_emoji`);
         profiles.forEach(p => { playersById[p.id] = p; });
       }
-      results.forEach(r => { r.players = playersById[r.player_id] || null; });
+      results = results.filter(r => playersById[r.player_id]).slice(0, 50);
+      results.forEach(r => { r.players = playersById[r.player_id]; });
     }
 
     if (!results || !results.length) {
@@ -10349,7 +10378,7 @@ async function showAdventureRanking(advId, advTitle) {
           <div class="rank-num">${rankDisp}</div>
           <div class="rank-avatar">${avatarImgTag(player.avatar_emoji)}</div>
           <div class="rank-info">
-            <div class="rank-name">${player.pseudo || 'Aventurier'}${isMe ? ' <span style="font-size:11px;color:var(--terra);">← Toi</span>' : ''}</div>
+            <div class="rank-name">${escapeHtml(player.pseudo || 'Aventurier')}${isMe ? ' <span style="font-size:11px;color:var(--terra);">← Toi</span>' : ''}</div>
             <div class="rank-pseudo">${attempts} essai${attempts > 1 ? 's' : ''} raté${attempts > 1 ? 's' : ''}</div>
           </div>
           <div class="rank-right">

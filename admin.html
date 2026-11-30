@@ -525,6 +525,7 @@ textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
   .gps-grid { grid-template-columns: 1fr 1fr; }
 }
 </style>
+<link rel="stylesheet" href="admin-carte.css">
 </head>
 <body>
 
@@ -539,6 +540,9 @@ textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
     <nav class="sidebar-nav">
       <button class="nav-item active" id="nav-dashboard" onclick="showPage('dashboard', this)">
         <span class="nav-icon"><svg><use href="#a-dash"/></svg></span> Tableau de bord
+      </button>
+      <button class="nav-item" id="nav-carte" onclick="showPage('carte', this)">
+        <span class="nav-icon"><svg><use href="#a-map"/></svg></span> Carte
       </button>
       <button class="nav-item" id="nav-adventures-all" onclick="showAdventuresCategory('all', this)">
         <span class="nav-icon"><svg><use href="#a-map"/></svg></span> Aventures
@@ -708,6 +712,33 @@ textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
         </div>
       </div>
       <div class="table-wrap" id="adventures-table"></div>
+    </div>
+
+    <!-- ═══ PAGE : CARTE (caches + scénarios, voir admin-carte.js) ═══ -->
+    <div id="page-carte" class="page">
+      <div class="cm-center">
+        <div class="cm-filters">
+          <div class="cm-chips" id="cm-chips"></div>
+          <div class="cm-filter-row">
+            <select id="cm-status" aria-label="Statut">
+              <option value="all">Publiés et brouillons</option>
+              <option value="draft">Brouillons seulement</option>
+              <option value="published">Publiés seulement</option>
+            </select>
+            <select id="cm-commune" aria-label="Commune"></select>
+            <select id="cm-collection" aria-label="Collection"></select>
+            <input type="search" id="cm-search" placeholder="🔍 Titre..." aria-label="Rechercher un titre"/>
+          </div>
+          <div class="cm-filter-row">
+            <label class="cm-check"><input type="checkbox" id="cm-shared"/> Caches au même point GPS</label>
+            <button type="button" class="btn btn-secondary btn-sm" id="cm-fit">Recadrer</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="cm-reload">🔄 Actualiser</button>
+            <span class="cm-count" id="cm-count"></span>
+          </div>
+        </div>
+        <div id="cm-map"></div>
+      </div>
+      <aside class="cm-panel" id="cm-panel" aria-label="Fiche"></aside>
     </div>
 
     <!-- ═══ PAGE : JOUEURS ═══ -->
@@ -1450,6 +1481,7 @@ const ADV_CATEGORY_TITLES = {
   chasse_tresor_flavia: 'Aventures — Chasses au trésor de Flavia'
 };
 function showAdventuresCategory(cat, btn) {
+  if (window.AdminCarte && !AdminCarte.leave()) return;
   _advCategoryFilter = cat;
   showPage('adventures', btn);
   const titleEl = document.getElementById('page-title');
@@ -1457,12 +1489,14 @@ function showAdventuresCategory(cat, btn) {
 }
 
 function showPage(name, btn) {
+  if (name !== 'carte' && window.AdminCarte && !AdminCarte.leave()) return;
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
   document.getElementById('page-' + name).classList.add('active');
   if (btn) btn.classList.add('active');
-  const titles = { dashboard:'Tableau de bord', adventures:'Aventures', players:'Joueurs', badges:'Badges', collections:'Collections', caches:'Caches virtuelles', authors:'Auteurs', professor:'Professeur Flint', 'flavia-chapters':'Chapitres Flavia Flint', 'partner-qr':'QR Partenaires', titles:'Titres & Récompenses', 'xp-validations':'Validations XP', satisfaction:'Avis joueurs', settings:'Paramètres', clients:'Fichier Clients', b2b:'B2B Partenaires' };
+  const titles = { dashboard:'Tableau de bord', carte:'Carte des caches et scénarios', adventures:'Aventures', players:'Joueurs', badges:'Badges', collections:'Collections', caches:'Caches virtuelles', authors:'Auteurs', professor:'Professeur Flint', 'flavia-chapters':'Chapitres Flavia Flint', 'partner-qr':'QR Partenaires', titles:'Titres & Récompenses', 'xp-validations':'Validations XP', satisfaction:'Avis joueurs', settings:'Paramètres', clients:'Fichier Clients', b2b:'B2B Partenaires' };
   document.getElementById('page-title').textContent = titles[name] || name;
+  if (name === 'carte') AdminCarte.open();
   if (name === 'adventures') loadAdventures();
   if (name === 'dashboard') loadDashboard();
   if (name === 'authors') loadAuthorsPage();
@@ -1619,7 +1653,7 @@ async function loadDashboard() {
     document.getElementById('kpi-cities-list').innerHTML = sortedCities.length
       ? sortedCities.map(([city, count]) => `
           <div class="kpi-bar-row">
-            <div class="kpi-bar-label">📍 ${city}</div>
+            <div class="kpi-bar-label">📍 ${escapeHtml(city)}</div>
             <div class="kpi-bar-track"><div class="kpi-bar-fill" style="width:${Math.round(count/maxCity*100)}%;background:linear-gradient(90deg,#C4622D,#E8A020);"></div></div>
             <div class="kpi-bar-value">${count}</div>
           </div>`).join('')
@@ -1629,10 +1663,10 @@ async function loadDashboard() {
     document.getElementById('kpi-reports-list').innerHTML = reports.length
       ? reports.map(r => `
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid #F0EDE4;">
-            ${r.photo_url ? `<a href="${r.photo_url}" target="_blank" rel="noopener"><img src="${r.photo_url}" style="width:48px;height:48px;object-fit:cover;border-radius:8px;flex-shrink:0;" alt="Photo du signalement"/></a>` : ''}
+            ${safeUploadUrl(r.photo_url) ? `<a href="${safeUploadUrl(r.photo_url)}" target="_blank" rel="noopener"><img src="${safeUploadUrl(r.photo_url)}" style="width:48px;height:48px;object-fit:cover;border-radius:8px;flex-shrink:0;" alt="Photo du signalement"/></a>` : ''}
             <div style="flex:1;">
               <div style="font-size:13px;font-weight:600;color:#1A2A1A;">🗺️ ${r.adventures?.title || '?'}</div>
-              <div style="font-size:12px;color:#6B7280;margin-top:2px;">${(r.comment || '').substring(0,80)}${(r.comment || '').length>80?'…':''}</div>
+              <div style="font-size:12px;color:#6B7280;margin-top:2px;">${escapeHtml((r.comment || '').substring(0,80))}${(r.comment || '').length>80?'…':''}</div>
             </div>
             <div style="font-size:11px;color:#9CA3AF;white-space:nowrap;margin-left:10px;">
               ${r.reported_at ? new Date(r.reported_at).toLocaleDateString('fr-FR') : ''}
@@ -1646,8 +1680,8 @@ async function loadDashboard() {
           <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #F0EDE4;">
             <div style="width:36px;height:36px;border-radius:50%;background:#2D4A2D;overflow:hidden;display:flex;align-items:center;justify-content:center;">${avatarImgTag(p.avatar_emoji)}</div>
             <div style="flex:1;">
-              <div style="font-size:13px;font-weight:700;color:#1A2A1A;">${p.pseudo || 'Anonyme'}</div>
-              <div style="font-size:11px;color:#9CA3AF;">${p.city || 'Ville inconnue'} · ${new Date(p.created_at).toLocaleDateString('fr-FR')}</div>
+              <div style="font-size:13px;font-weight:700;color:#1A2A1A;">${escapeHtml(p.pseudo || 'Anonyme')}</div>
+              <div style="font-size:11px;color:#9CA3AF;">${escapeHtml(p.city || 'Ville inconnue')} · ${new Date(p.created_at).toLocaleDateString('fr-FR')}</div>
             </div>
             <div style="font-size:13px;font-weight:700;color:#E8A020;">${p.total_xp || 0} XP</div>
           </div>`).join('')
@@ -1726,10 +1760,10 @@ async function loadAuthorsPage() {
         <tbody>
           ${requests.map(r => `
             <tr>
-              <td>${r.players?.pseudo || '—'}<br><small style="color:#9CA3AF;">${r.players?.email || ''}</small></td>
-              <td><strong>${r.full_name}</strong></td>
-              <td>${r.profession}</td>
-              <td style="max-width:200px;font-size:12px;color:#6B7280;">${(r.motivation || '').substring(0,100)}${(r.motivation || '').length > 100 ? '…' : ''}</td>
+              <td>${escapeHtml(r.players?.pseudo || '—')}<br><small style="color:#9CA3AF;">${escapeHtml(r.players?.email)}</small></td>
+              <td><strong>${escapeHtml(r.full_name)}</strong></td>
+              <td>${escapeHtml(r.profession)}</td>
+              <td style="max-width:200px;font-size:12px;color:#6B7280;">${escapeHtml((r.motivation || '').substring(0,100))}${(r.motivation || '').length > 100 ? '…' : ''}</td>
               <td style="font-size:12px;color:#9CA3AF;">${new Date(r.requested_at).toLocaleDateString('fr-FR')}</td>
               <td>
                 <div style="display:flex;gap:6px;">
@@ -1750,8 +1784,8 @@ async function loadAuthorsPage() {
         <tbody>
           ${authors.map(a => `
             <tr>
-              <td><strong>${a.pseudo}</strong></td>
-              <td>${a.email || '—'}</td>
+              <td><strong>${escapeHtml(a.pseudo)}</strong></td>
+              <td>${escapeHtml(a.email || '—')}</td>
               <td>${new Date(a.created_at).toLocaleDateString('fr-FR')}</td>
               <td><button onclick="revokeAuthor('${a.id}')" class="btn btn-danger btn-sm">Révoquer</button></td>
             </tr>`).join('')}
@@ -2107,8 +2141,8 @@ async function showBookParticipations(id) {
         const started = r.started_at ? new Date(r.started_at).toLocaleString('fr-FR') : '—';
         const completed = r.completed_at ? new Date(r.completed_at).toLocaleString('fr-FR') : '—';
         return `<tr>
-          <td><span style="display:inline-block;width:20px;height:20px;border-radius:50%;overflow:hidden;vertical-align:middle;margin-right:6px;">${avatarImgTag(player.avatar_emoji)}</span>${player.pseudo || '—'}</td>
-          <td>${r.team_name || '—'}${r.team_size ? ` (${r.team_size})` : ''}</td>
+          <td><span style="display:inline-block;width:20px;height:20px;border-radius:50%;overflow:hidden;vertical-align:middle;margin-right:6px;">${avatarImgTag(player.avatar_emoji)}</span>${escapeHtml(player.pseudo || '—')}</td>
+          <td>${escapeHtml(r.team_name || '—')}${r.team_size ? ` (${r.team_size})` : ''}</td>
           <td><span class="status-pill ${r.status === 'completed' ? 'status-published' : 'status-draft'}">${r.status === 'completed' ? '✓ Terminé' : '⏳ En cours'}</span></td>
           <td>${started}</td>
           <td>${completed}</td>
@@ -2768,22 +2802,22 @@ async function loadXpValidations() {
       <div style="background:white;border-radius:var(--r-lg);border:1px solid var(--gray-brd);padding:16px;margin-bottom:12px;">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;">
           <div>
-            <div style="font-size:15px;font-weight:700;">${r.players?.pseudo || '?'}</div>
-            <div style="font-size:12px;color:#6B7280;">${r.players?.email || ''}</div>
+            <div style="font-size:15px;font-weight:700;">${escapeHtml(r.players?.pseudo || '?')}</div>
+            <div style="font-size:12px;color:#6B7280;">${escapeHtml(r.players?.email)}</div>
             <div style="margin-top:4px;">
               <span style="background:${r.status==='pending'?'#FFFBEB':r.status==='approved'?'#ECFDF5':'#FEF2F2'};
                 color:${r.status==='pending'?'#92400E':r.status==='approved'?'#065F46':'#991B1B'};
                 padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600;">
                 ${r.status==='pending'?'⏳ En attente':r.status==='approved'?'✅ Approuvé':'❌ Refusé'}
               </span>
-              <span style="font-size:12px;color:#6B7280;margin-left:8px;">+${r.xp_reward} XP · ${r.type === 'google_review' ? 'Avis Google' : r.type}</span>
+              <span style="font-size:12px;color:#6B7280;margin-left:8px;">+${r.xp_reward} XP · ${r.type === 'google_review' ? 'Avis Google' : escapeHtml(r.type)}</span>
             </div>
           </div>
           <div style="font-size:12px;color:#9CA3AF;">${new Date(r.created_at).toLocaleDateString('fr-FR')}</div>
         </div>
 
-        ${r.screenshot_url ? `
-          <img src="${r.screenshot_url}" onclick="window.open('${r.screenshot_url}','_blank')" style="width:100%;max-height:200px;object-fit:contain;border-radius:8px;border:1px solid #E5D9C0;margin-bottom:12px;cursor:pointer;"/>` : ''}
+        ${safeUploadUrl(r.screenshot_url) ? `
+          <img src="${safeUploadUrl(r.screenshot_url)}" onclick="window.open(this.src,'_blank','noopener')" style="width:100%;max-height:200px;object-fit:contain;border-radius:8px;border:1px solid #E5D9C0;margin-bottom:12px;cursor:pointer;"/>` : ''}
 
         ${r.status === 'pending' ? `
           <div style="display:flex;gap:8px;">
@@ -2845,8 +2879,8 @@ async function loadSatisfactionResponses() {
       <div style="background:white;border-radius:var(--r-lg);border:1px solid var(--gray-brd);padding:16px;margin-bottom:12px;">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
           <div>
-            <div style="font-size:15px;font-weight:700;">${r.players?.pseudo || 'Joueur invité'}</div>
-            <div style="font-size:12px;color:#6B7280;">${r.players?.email || ''}</div>
+            <div style="font-size:15px;font-weight:700;">${escapeHtml(r.players?.pseudo || 'Joueur invité')}</div>
+            <div style="font-size:12px;color:#6B7280;">${escapeHtml(r.players?.email)}</div>
             <div style="font-size:13px;color:#9CA3AF;margin-top:2px;">${r.adventures?.title || 'Aventure supprimée'}</div>
           </div>
           <div style="text-align:right;">
@@ -3253,19 +3287,25 @@ function renderCachesList() {
     </div>`;
 }
 
-function openCacheModal(data) {
-  const c = data || {};
-  const modal = document.createElement('div');
-  modal.className = 'modal-overlay open';
-  modal.id = 'cache-modal';
-  modal.innerHTML = `
-    <div class="modal" style="max-width:560px;">
-      <div class="modal-header">
-        <h2>${c.id ? 'Modifier la cache' : 'Nouvelle cache virtuelle'}</h2>
-        <button class="modal-close" onclick="document.getElementById('cache-modal').remove()">✕</button>
-      </div>
-      <div class="modal-body">
-        <div class="form-grid">
+// Rayons proposés ; une valeur déjà enregistrée hors liste est conservée.
+function cacheRadiusOptions(c) {
+  const labels = {
+    5: 'lieu très précis (plaque, fontaine...)',
+    10: 'standard',
+    20: 'lieu large (place, jardin...)',
+    30: 'position approximative',
+    40: 'position incertaine ou grand site'
+  };
+  const current = c.id && c.validation_radius_m ? Number(c.validation_radius_m) : 10;
+  const values = [...new Set([...Object.keys(labels).map(Number), current])].sort((a, b) => a - b);
+  return values.map(v =>
+    `<option value="${v}" ${v === current ? 'selected' : ''}>${v} m${labels[v] ? ' — ' + labels[v] : ''}</option>`).join('');
+}
+
+// Champs d'une cache, partagés entre la fenêtre de modification et la colonne
+// de droite de la page Carte (admin-carte.js).
+function cacheFormHtml(c) {
+  return `
           <div class="form-group full"><label>Titre</label>
             <input type="text" id="cache-title" value="${c.title ? escapeHtml(c.title) : ''}" placeholder="Ex : La fontaine du Vieux Marché"/>
           </div>
@@ -3296,9 +3336,7 @@ function openCacheModal(data) {
           </div>
           <div class="form-group"><label>Rayon de validation <span class="label-hint">(selon la précision du lieu)</span></label>
             <select id="cache-radius">
-              <option value="5" ${c.validation_radius_m === 5 ? 'selected' : ''}>5 m — lieu très précis (plaque, fontaine...)</option>
-              <option value="10" ${!c.id || c.validation_radius_m === 10 ? 'selected' : ''}>10 m — standard</option>
-              <option value="20" ${c.validation_radius_m === 20 ? 'selected' : ''}>20 m — lieu large (place, jardin...)</option>
+              ${cacheRadiusOptions(c)}
             </select>
           </div>
           <div class="form-group"><label>Collection</label>
@@ -3320,23 +3358,17 @@ function openCacheModal(data) {
               <option value="published" ${c.status === 'published' ? 'selected' : ''}>Publiée</option>
             </select>
           </div>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="document.getElementById('cache-modal').remove()">Annuler</button>
-        <button class="btn btn-primary" onclick="saveCache('${c.id || ''}')">✓ Enregistrer</button>
-      </div>
-    </div>`;
-  document.body.appendChild(modal);
+`;
 }
 
-async function saveCache(id) {
+// Lit le formulaire ci-dessus ; renvoie null (avec une alerte) s'il est incomplet.
+function readCacheForm() {
   const title = document.getElementById('cache-title').value.trim();
   const lat = parseCoord(document.getElementById('cache-lat').value);
   const lng = parseCoord(document.getElementById('cache-lng').value);
-  if (!title) { alert('Le titre est obligatoire'); return; }
-  if (lat === null || lng === null) { alert('Latitude et longitude sont obligatoires'); return; }
-  const data = {
+  if (!title) { alert('Le titre est obligatoire'); return null; }
+  if (lat === null || lng === null) { alert('Latitude et longitude sont obligatoires'); return null; }
+  return {
     title,
     description: document.getElementById('cache-desc').value.trim() || null,
     cover_image_url: document.getElementById('cache-cover-url').value || null,
@@ -3348,6 +3380,35 @@ async function saveCache(id) {
     commune: document.getElementById('cache-commune').value.trim() || null,
     status: document.getElementById('cache-status').value
   };
+}
+
+function openCacheModal(data) {
+  const c = data || {};
+  const modal = document.createElement('div');
+  modal.className = 'modal-overlay open';
+  modal.id = 'cache-modal';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:560px;">
+      <div class="modal-header">
+        <h2>${c.id ? 'Modifier la cache' : 'Nouvelle cache virtuelle'}</h2>
+        <button class="modal-close" onclick="document.getElementById('cache-modal').remove()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+${cacheFormHtml(c)}
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="document.getElementById('cache-modal').remove()">Annuler</button>
+        <button class="btn btn-primary" onclick="saveCache('${c.id || ''}')">✓ Enregistrer</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+}
+
+async function saveCache(id) {
+  const data = readCacheForm();
+  if (!data) return;
   try {
     if (id) {
       await supa('PATCH', 'virtual_caches', data, `?id=eq.${id}`);
@@ -3667,18 +3728,18 @@ function renderClientsTable(clients) {
     </tr></thead>
     <tbody>${clients.map(c => `
       <tr>
-        <td><strong>${c.name || '—'}</strong></td>
-        <td>${c.email ? `<a href="mailto:${c.email}" style="color:var(--green-dark);">${c.email}</a>` : '—'}</td>
-        <td>${c.phone || '—'}</td>
-        <td>${c.city || '—'}</td>
-        <td><span class="status-badge status-actif">${c.source}</span></td>
+        <td><strong>${escapeHtml(c.name || '—')}</strong></td>
+        <td>${c.email ? `<a href="mailto:${escapeHtml(c.email)}" style="color:var(--green-dark);">${escapeHtml(c.email)}</a>` : '—'}</td>
+        <td>${escapeHtml(c.phone || '—')}</td>
+        <td>${escapeHtml(c.city || '—')}</td>
+        <td><span class="status-badge status-actif">${escapeHtml(c.source)}</span></td>
         <td><strong>${c.adventures || 0}</strong></td>
         <td>${c.xp || 0}</td>
         <td style="font-size:12px;color:#9CA3AF;">${new Date(c.created_at).toLocaleDateString('fr-FR')}</td>
         <td><div class="actions-cell">
           ${c.type === 'manual' ? `<button onclick="editClient('${c.id}')" class="btn btn-secondary btn-sm">✏️</button>
           <button onclick="deleteClient('${c.id}')" class="btn btn-danger btn-sm">🗑️</button>` : ''}
-          ${c.email ? `<a href="mailto:${c.email}" class="btn btn-secondary btn-sm">✉️</a>` : ''}
+          ${c.email ? `<a href="mailto:${escapeHtml(c.email)}" class="btn btn-secondary btn-sm">✉️</a>` : ''}
         </div></td>
       </tr>`).join('')}
     </tbody></table>`;
@@ -3701,7 +3762,14 @@ function exportClientsCSV() {
     c.source||'', c.adventures||0, c.xp||0,
     new Date(c.created_at).toLocaleDateString('fr-FR')
   ]);
-  const csv = [headers, ...rows].map(r => r.join(';')).join('\n');
+  // Cellules entre guillemets ; une saisie commençant comme une formule est
+  // préfixée d'une apostrophe pour que le tableur ne l'exécute pas.
+  const cell = v => {
+    let t = String(v ?? '');
+    if (/^\s*[=+\-@]/.test(t) && !/^\+?[\d\s().-]+$/.test(t)) t = "'" + t;
+    return '"' + t.replace(/"/g, '""') + '"';
+  };
+  const csv = [headers, ...rows].map(r => r.map(cell).join(';')).join('\n');
   const blob = new Blob(['﻿'+csv], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -4707,8 +4775,17 @@ function stepSummary(step) {
   return txt ? (txt.slice(0, 46) + (txt.length > 46 ? '…' : '')) : 'Étape vide';
 }
 
+// Adresse d'une image envoyée par un joueur : seul le stockage de l'application
+// est accepté ; sinon chaîne vide. Le résultat est prêt à placer dans un attribut.
+function safeUploadUrl(url) {
+  const s = String(url ?? '');
+  return s.startsWith(SUPA_URL + '/storage/v1/object/public/') ? escapeHtml(s) : '';
+}
+
+// Toute valeur saisie par un utilisateur doit passer par ici avant d'entrer
+// dans du HTML (innerHTML, attributs).
 function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+  return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
 }
 
 function refreshStepsEmptyVisibility() {
@@ -6535,7 +6612,7 @@ async function checkAdminRole() {
       // Auteur — masquer tableau de bord, joueurs, auteurs, badges
       document.querySelectorAll('.nav-item').forEach(btn => {
         const text = btn.textContent.trim();
-        if (text.includes('Tableau') || text.includes('Joueurs') || text.includes('Auteurs') || text.includes('Badges') || text.includes('Professeur') || text.includes('Validations') || text.includes('Paramètres') || text.includes('Clients') || text.includes('B2B')) {
+        if (text.includes('Tableau') || text.includes('Carte') || text.includes('Joueurs') || text.includes('Auteurs') || text.includes('Badges') || text.includes('Professeur') || text.includes('Validations') || text.includes('Paramètres') || text.includes('Clients') || text.includes('B2B')) {
           btn.style.display = 'none';
         }
       });
@@ -6543,7 +6620,7 @@ async function checkAdminRole() {
       const playerViewLink = document.querySelector('.sidebar-footer a');
       if (playerViewLink) playerViewLink.style.display = 'none';
       // Aller directement sur la page aventures
-      showPage('adventures', document.querySelectorAll('.nav-item')[1]);
+      showPage('adventures', document.getElementById('nav-adventures-all'));
       // Afficher un message de bienvenue auteur
       document.getElementById('page-title').textContent = 'Mes scénarios';
     } else if (role !== 'admin') {
@@ -6565,5 +6642,6 @@ checkAdminRole().then(() => {
   }
 });
 </script>
+<script src="admin-carte.js"></script>
 </body>
 </html>
