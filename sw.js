@@ -1,4 +1,4 @@
-const CACHE_NAME = 'flavia-flint-v9';
+const CACHE_NAME = 'flavia-flint-v10';
 
 // App shell + arrière-plans/parchemins vus dès le splash, l'inscription et
 // l'accueil — précachés à l'installation du service worker pour qu'ils

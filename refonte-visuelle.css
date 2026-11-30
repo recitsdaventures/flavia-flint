@@ -7,7 +7,7 @@
 
    Écrans volontairement NON touchés (hors périmètre ou pas encore
    maquettés) : #screen-adventure (sauf #mode-reward), #screen-map
-   (sauf .fc-card), #screen-adventure-ranking, #screen-auth,
+   (sauf .fc-card), #screen-adventure-ranking,
    #screen-tutorial, #screen-chapitre0, #screen-author-request,
    #screen-qr-scanner, admin-step-picker.
 
@@ -201,3 +201,112 @@
 /* ================= FICHE DE LIEU / COFFRE (popup carte) ================= */
 /* Bandeau coloré (.fc-bd, var(--c)) volontairement non touché : porte une info réelle */
 .fc-card { background: var(--beige-light) !important; }
+
+/* ================= CONNEXION / INSCRIPTION (maquette validée le 30/11) =================
+   Habillage seul : aucun changement de HTML ni de JavaScript. */
+#screen-auth {
+  background: var(--beige-mid) var(--topo-pattern) repeat !important;
+  background-size: 260px 260px !important;
+}
+
+/* Bandeau : l'illustration est remplacée par le logo (masque CSS vert) */
+#screen-auth .auth-banner { aspect-ratio: auto; height: 92px; background: none; }
+#screen-auth .auth-banner::after {
+  left: 50%; right: auto; bottom: auto; top: 40px; transform: translateX(-50%);
+  width: 210px; height: 31px;
+  background: var(--green-dark);
+  -webkit-mask: url('logo.png') center / contain no-repeat;
+  mask: url('logo.png') center / contain no-repeat;
+}
+#screen-auth .auth-back { background: var(--green-dark); }
+
+#screen-auth .auth-wrap { padding: 0 16px 24px; }
+#screen-auth .auth-headline-wrap { padding: 0 6px 4px; }
+#screen-auth .auth-headline { font-size: 22px; color: var(--green-dark); }
+#screen-auth .auth-headline span { color: var(--terra); }
+#screen-auth .auth-subline { color: #111; margin-top: 6px; }
+
+/* Onglets : haut de la carte, barre verte pleine, onglet actif beige */
+#screen-auth .auth-tabs {
+  gap: 0; margin-bottom: -14px; padding: 12px 14px 0;
+  background: var(--beige-light);
+  border: 1.5px solid rgba(45,74,45,0.22); border-bottom: none;
+  border-radius: 16px 16px 0 0;
+}
+#screen-auth .auth-tab {
+  position: relative; isolation: isolate;
+  padding: 13px 8px; font-size: 14px; border-radius: 0;
+  background: var(--green-dark); color: var(--beige-light);
+}
+#screen-auth .auth-tab:first-child { border-radius: 12px 0 0 12px; }
+#screen-auth .auth-tab:last-child  { border-radius: 0 12px 12px 0; }
+#screen-auth .auth-tab.active { color: var(--green-dark); }
+#screen-auth .auth-tab.active::before {
+  content: ''; position: absolute; inset: 4px; z-index: -1;
+  background: var(--beige-light); border-radius: 9px;
+}
+
+#screen-auth .auth-card {
+  background: var(--beige-light);
+  border: 1.5px solid rgba(45,74,45,0.22); border-top: none;
+  border-radius: 0 0 16px 16px; padding: 16px 14px 18px; box-shadow: none;
+}
+/* Nouveau mot de passe : les onglets sont masqués, la carte est complète */
+#screen-auth #auth-reset { border-top: 1.5px solid rgba(45,74,45,0.22); border-radius: 16px; }
+
+/* Champs */
+#screen-auth .auth-field label,
+#screen-auth .remember-row label { color: #111; }
+#screen-auth .field-icon-wrap > svg { display: none; }
+#screen-auth .field-icon-wrap input { padding-left: 12px !important; }
+#screen-auth .auth-field input {
+  font-size: 16px; color: #111; background: transparent;
+  border: 1.5px solid rgba(45,74,45,0.35); border-radius: 10px;
+}
+#screen-auth .auth-field input::placeholder { color: #4A5A4A; opacity: 1; }
+#screen-auth .auth-field input:focus { border-color: var(--green-dark); background: #fff; }
+#screen-auth .checkbox-label { color: #111; font-size: 12.5px; }
+#screen-auth .checkbox-label a { color: var(--green-dark) !important; font-weight: 700; text-decoration: underline; }
+
+/* Avatars : les 6 sur une ligne, sélection terracotta */
+#screen-auth .avatar-picker { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+#screen-auth .avatar-opt {
+  width: 100%; max-width: 56px; height: auto; aspect-ratio: 1; justify-self: center;
+  border: 2px solid rgba(45,74,45,0.25);
+}
+#screen-auth .avatar-opt.selected { border: 3px solid var(--terra); transform: none; }
+
+#screen-auth .auth-error { color: #B91C1C; }
+#screen-auth .auth-error.success { color: #047857; }
+
+/* Action principale : terracotta plein */
+#screen-auth .btn-leather {
+  background: var(--terra) !important;
+  border-radius: 12px; box-shadow: none; text-shadow: none; color: #fff;
+}
+#screen-auth .btn-leather:active { background: var(--terra-dark) !important; }
+#screen-auth .btn-leather-icon { display: none; }
+
+/* Liens, séparateur, Google, invité : sous la carte */
+#screen-auth #auth-forgot-row     { order: 1; margin-top: -4px; }
+#screen-auth #auth-resend-row     { order: 2; margin-top: -8px; }
+#screen-auth .auth-or-row         { order: 3; }
+#screen-auth .btn-google          { order: 4; }
+#screen-auth #auth-switch-row     { order: 5; }
+#screen-auth .auth-switch + div   { order: 6; }
+#screen-auth .auth-link { color: var(--green-dark); }
+#screen-auth .auth-or-row .auth-or-line    { background: rgba(45,74,45,0.28); }
+#screen-auth .auth-or-row .auth-or-diamond { color: var(--terra); }
+#screen-auth .auth-or-row .auth-or-txt     { color: #111; }
+#screen-auth .btn-google {
+  background: var(--beige-light); border: 1.5px solid rgba(45,74,45,0.35);
+  border-radius: 12px; color: #111;
+}
+#screen-auth .auth-switch { color: #111; }
+#screen-auth .auth-switch button { color: var(--green-dark); }
+#screen-auth .btn-guest {
+  margin-top: 0; padding: 8px; width: auto; border: none;
+  color: var(--green-dark); font-weight: 700; text-decoration: underline;
+}
+#screen-auth .btn-guest:active { background: rgba(45,74,45,0.10); }
+#screen-auth .btn-guest + div { color: #2B2B2B !important; margin-top: 2px !important; font-size: 12px !important; }
