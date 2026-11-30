@@ -4777,9 +4777,93 @@ function computeAdventureDistanceKm(adv) {
   return total;
 }
 
+// Aventure protégée par un mot de passe facultatif (30/11/2026, demandé par
+// Firmin pour partager une "Enquête de Flavia" ou une "Chasse de Flavia" en
+// avant-première, ex. avec un musée, sans la rendre accessible à tout le
+// monde) : vérifié uniquement côté app, au même niveau de protection que le
+// reste du contenu déjà accepté (voir securite-supabase.md) — pas de
+// vérification serveur. Une fois le bon mot de passe saisi, l'aventure reste
+// déverrouillée sur cet appareil (localStorage), pas besoin de le retaper.
+function _advUnlockedIds() {
+  try { return JSON.parse(localStorage.getItem('ff_unlocked_advs') || '[]'); }
+  catch (e) { return []; }
+}
+function isAdvUnlocked(id) {
+  return _advUnlockedIds().includes(id);
+}
+function unlockAdv(id) {
+  try {
+    const list = _advUnlockedIds();
+    if (!list.includes(id)) {
+      list.push(id);
+      localStorage.setItem('ff_unlocked_advs', JSON.stringify(list));
+    }
+  } catch (e) {}
+}
+
 function showAdventureDetail(id, origin) {
   const adv = adventures.find(a => a.id === id);
   if (!adv) return;
+  if (adv.access_password && !isAdvUnlocked(adv.id)) {
+    promptAdventurePassword(adv, origin || 'list');
+    return;
+  }
+  _renderAdventureDetail(adv, origin);
+}
+
+function promptAdventurePassword(adv, origin) {
+  closeAdvPasswordModal();
+  const overlay = document.createElement('div');
+  overlay.id = 'adv-password-modal-overlay';
+  overlay.className = 'badges-modal-overlay';
+  overlay.innerHTML = `
+    <div class="badges-modal-card" style="max-height:none;">
+      <div class="badges-modal-header">
+        <div class="badges-modal-title">🔒 Accès protégé</div>
+        <button type="button" class="badges-modal-close" onclick="closeAdvPasswordModal()">✕</button>
+      </div>
+      <div style="font-size:13px;color:#4A5A4A;margin-bottom:12px;">« ${escapeHtml(adv.title || '')} » nécessite un mot de passe pour être ouverte.</div>
+      <input type="password" id="adv-password-input" placeholder="Mot de passe" autocomplete="off"
+        style="width:100%;box-sizing:border-box;padding:11px 14px;border-radius:10px;border:1px solid var(--beige-dark);font-size:15px;margin-bottom:8px;" />
+      <div id="adv-password-error" style="display:none;color:#B91C1C;font-size:12.5px;margin-bottom:10px;">Mot de passe incorrect.</div>
+      <button type="button" class="btn-primary" style="width:100%;" onclick="submitAdvPassword('${adv.id}','${origin || 'list'}')">Valider</button>
+    </div>`;
+  document.body.appendChild(overlay);
+  document.body.style.overflow = 'hidden';
+  overlay.addEventListener('click', e => { if (e.target === overlay) closeAdvPasswordModal(); });
+  const input = document.getElementById('adv-password-input');
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') submitAdvPassword(adv.id, origin || 'list');
+  });
+  setTimeout(() => input.focus(), 50);
+}
+
+function closeAdvPasswordModal() {
+  const overlay = document.getElementById('adv-password-modal-overlay');
+  if (overlay) overlay.remove();
+  if (!document.getElementById('badges-modal-overlay') && !document.getElementById('image-lightbox') && !document.getElementById('player-profile-overlay')) {
+    document.body.style.overflow = '';
+  }
+}
+
+function submitAdvPassword(id, origin) {
+  const adv = adventures.find(a => a.id === id);
+  if (!adv) return;
+  const input = document.getElementById('adv-password-input');
+  const val = (input?.value || '').trim();
+  const expected = (adv.access_password || '').trim();
+  if (val && expected && val.toLowerCase() === expected.toLowerCase()) {
+    unlockAdv(adv.id);
+    closeAdvPasswordModal();
+    _renderAdventureDetail(adv, origin);
+  } else {
+    const err = document.getElementById('adv-password-error');
+    if (err) err.style.display = 'block';
+    input.focus(); input.select();
+  }
+}
+
+function _renderAdventureDetail(adv, origin) {
   currentAdv = adv;
   window._advDetailOrigin = origin || 'list';
   prefetchAdventureImages(adv);

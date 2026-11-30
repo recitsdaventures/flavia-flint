@@ -1080,6 +1080,10 @@ textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
             <option value="">— Aucune —</option>
           </select>
         </div>
+        <div class="form-group full" id="content-password-wrap" style="display:none;">
+          <label>Mot de passe d'accès <span class="label-hint">(facultatif — ex. pour partager cette aventure en avant-première avec un partenaire, sans la rendre accessible à tout le monde)</span></label>
+          <input type="text" id="f-access-password" placeholder="Laisser vide = accès libre" />
+        </div>
         <div class="form-group">
           <label>Nombre de lieux <span class="label-hint">(1 = un seul endroit, pas de navigation GPS entre étapes)</span></label>
           <select id="f-locations-count" onchange="onLocationsCountChange()">
@@ -1438,6 +1442,12 @@ function onContentTypeChange() {
   const collectionWrap = document.getElementById('content-collection-wrap');
   if (collectionWrap) collectionWrap.style.display = type === 'tresors_oublies' ? 'block' : 'none';
   if (type === 'tresors_oublies') loadCollectionOptions();
+
+  // Mot de passe facultatif : uniquement pour les Enquêtes de Flavia et les
+  // Chasses de Flavia (30/11/2026, demandé par Firmin) — pas pour les
+  // Trésors oubliés.
+  const passwordWrap = document.getElementById('content-password-wrap');
+  if (passwordWrap) passwordWrap.style.display = (type === 'balade_decouverte' || type === 'chasse_tresor_flavia') ? 'block' : 'none';
 }
 
 // Peuple le <select> Collection depuis allCollections (chargé à la demande,
@@ -4490,6 +4500,7 @@ async function openModal(id) {
     document.getElementById('f-diff').value = adv.difficulty || 'Facile';
     document.getElementById('f-content-type').value = adv.content_type || '';
     document.getElementById('f-sub-theme').value = adv.sub_theme || '';
+    document.getElementById('f-access-password').value = adv.access_password || '';
     onContentTypeChange();
     if (adv.content_type === 'tresors_oublies') {
       // onContentTypeChange() a déjà déclenché le chargement de la liste ;
@@ -4552,6 +4563,7 @@ async function openModal(id) {
     const newAdvContentType = Object.prototype.hasOwnProperty.call(CONTENT_TYPES, _advCategoryFilter) ? _advCategoryFilter : 'chasse_tresor_flavia';
     document.getElementById('f-content-type').value = newAdvContentType;
     document.getElementById('f-sub-theme').value = '';
+    document.getElementById('f-access-password').value = '';
     onContentTypeChange();
     document.getElementById('f-age').value = '5–12 ans';
     document.getElementById('f-status').value = 'draft';
@@ -6301,6 +6313,9 @@ async function saveAdventure(asDraft, keepModalOpen) {
                         : null,
     collection_id:   document.getElementById('f-content-type')?.value === 'tresors_oublies'
                         ? (document.getElementById('f-collection')?.value || null)
+                        : null,
+    access_password: ['balade_decouverte', 'chasse_tresor_flavia'].includes(document.getElementById('f-content-type')?.value)
+                        ? (document.getElementById('f-access-password')?.value.trim() || null)
                         : null,
     age_range:       document.getElementById('f-age').value,
     status:          asDraft ? 'draft' : document.getElementById('f-status').value,
