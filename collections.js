@@ -211,5 +211,8 @@ function badgeHtml(name, L){
   return emblem({slug, color: COLOR_BY_SLUG[slug] || '#2E6DA4'}, L, 64);
 }
 
-window.RDACollections = { init, open, close, badgeHtml };
+// Collections existantes (non vides), pour la liste des badges à obtenir.
+async function catalogue(){ return (await load()).map(c=>({name:c.name,total:c.total})); }
+
+window.RDACollections = { init, open, close, badgeHtml, catalogue };
 })();

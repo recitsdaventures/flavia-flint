@@ -710,6 +710,15 @@
      au plus simple (demande Firmin 25/10), même logique de regroupement que la
      taxonomie de contenu de l'admin. */
   .badges-category-group { margin-bottom: 18px; }
+  .badges-category-title { display: flex; align-items: center; gap: 6px; }
+  .badges-category-title .chip-ic { width: 16px; height: 16px; margin: 0; flex-shrink: 0; }
+  .badges-cat-ic { width: 16px; height: 16px; object-fit: contain; flex-shrink: 0; }
+  /* Badge pas encore obtenu : même tuile, en gris. */
+  .badge-item-locked { cursor: default; }
+  .badge-item-locked .badge-circle-sm:not(.badge-coll) { filter: grayscale(1) opacity(.45); }
+  .badge-item-locked .badge-coll { opacity: .85; }
+  .badge-item-locked .badge-label,
+  .badge-item-locked .badge-level { opacity: .6; }
   .badges-category-title {
     font-size: 12px; font-weight: 700; color: var(--text-mid);
     text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 8px; opacity: 0.85;
@@ -7712,15 +7721,16 @@ let _allScenarioBadges = [];
 // des livrets physiques (book_participations), pas de la table adventures — les deux
 // univers sont réunis ici uniquement pour l'affichage.
 const BADGE_CATEGORY_ORDER = ['histoire_flavia', 'chasse_tresor_flavia', 'aventure_prof_flint', 'balade_decouverte', 'tresors_oublies', 'caches_virtuelles', 'geocache_sans_boite', 'autres'];
+const BADGE_CAT_ICON = id => `<svg class="chip-ic"><use href="#ff-ic-${id}"/></svg>`;
 const BADGE_CATEGORY_LABELS = {
-  histoire_flavia:      '📖 Histoire de Flavia Flint',
-  chasse_tresor_flavia: '🧭 Les Chasses de Flavia',
-  aventure_prof_flint:  '🎩 Les aventures du Professeur Flint',
-  balade_decouverte:    '🚶 Les Enquêtes de Flavia',
-  tresors_oublies:      '📦 Coffres cachés',
-  caches_virtuelles:    '🔍 Échos du Patrimoine',
-  geocache_sans_boite:  '📍 Géocaches sans boîte',
-  autres:               '🏅 Autres badges'
+  histoire_flavia:      `<img class="badges-cat-ic" src="icon-book.webp?v=2" alt=""/>Histoire de Flavia Flint`,
+  chasse_tresor_flavia: `${BADGE_CAT_ICON('boussole')}Les Chasses de Flavia`,
+  aventure_prof_flint:  `${BADGE_CAT_ICON('chapeau')}Les aventures du Professeur Flint`,
+  balade_decouverte:    `${BADGE_CAT_ICON('plante')}Les Enquêtes de Flavia`,
+  tresors_oublies:      `${BADGE_CAT_ICON('coffre')}Coffres cachés`,
+  caches_virtuelles:    `${BADGE_CAT_ICON('loupe')}Échos du Patrimoine`,
+  geocache_sans_boite:  `${BADGE_CAT_ICON('loupe')}Géocaches sans boîte`,
+  autres:               `<img class="badges-cat-ic" src="icon-medal-1.webp?v=2" alt=""/>Autres badges`
 };
 // Regroupe une liste de badges { ..., category } par catégorie, dans l'ordre fixe
 // ci-dessus, chaque groupe précédé de son nom. tileFn rend une tuile individuelle —
@@ -7747,6 +7757,7 @@ function fetchCollectionLevels(playerId) {
 
 function collectionBadgeEntry(r) {
   return {
+    key: 'col:' + r.name,
     date: r.last_at ? new Date(r.last_at) : new Date(0),
     collectionName: r.name,
     level: r.level,
@@ -7817,14 +7828,66 @@ function renderScenarioBadges(badges) {
   grid.innerHTML = visible.map((b, i) => badgeTileHtml(b, i)).join('') + allBadgesButtonHtml();
 }
 
+// Badges que le joueur peut encore obtenir : chapitres publiés, aventures
+// publiées, livrets et collections (RLS : un joueur ne voit que le publié).
+async function fetchBadgeCatalogue() {
+  const [advs, chapters, books, cols] = await Promise.all([
+    supaFetch('adventures?status=eq.published&select=id,title,badge_name,badge_image_url,badge_thumb_url,content_type').catch(() => []),
+    supaFetch('flavia_chapters?is_published=eq.true&select=id,title,stamp_icon,stamp_text,stamp_image_url,stamp_thumb_url,order_index&order=order_index.asc').catch(() => []),
+    supaFetch('professor_flint_books?status=eq.published&select=id,title,cover_image_url,cover_thumb_url,emoji').catch(() => []),
+    (window.RDACollections ? RDACollections.catalogue() : Promise.resolve([])).catch(() => [])
+  ]);
+  return [
+    ...chapters.map(c => ({
+      key: 'ch:' + c.id, category: 'histoire_flavia',
+      imageUrl: c.stamp_thumb_url || c.stamp_image_url || '', icon: c.stamp_icon || '🧭',
+      label: c.stamp_text || c.title || 'Chapitre'
+    })),
+    ...advs.map(a => ({
+      key: 'adv:' + a.id, category: a.content_type || 'autres',
+      imageUrl: a.badge_thumb_url || a.badge_image_url || '', icon: '🏅',
+      label: a.badge_name || a.title || 'Badge'
+    })),
+    ...books.map(b => ({
+      key: 'book:' + b.id, category: 'aventure_prof_flint',
+      imageUrl: b.cover_thumb_url || b.cover_image_url || '', icon: b.emoji || '🎩',
+      label: b.title || 'Livret Professeur Flint'
+    })),
+    ...cols.map(c => ({
+      key: 'col:' + c.name, category: 'caches_virtuelles',
+      collectionName: c.name, level: 0, label: c.name
+    }))
+  ];
+}
+
+// Tuile d'un badge pas encore obtenu : en gris, sans zoom.
+function lockedBadgeTileHtml(b) {
+  const circle = b.collectionName && window.RDACollections
+    ? `<div class="badge-circle-sm has-img badge-coll">${RDACollections.badgeHtml(b.collectionName, 0)}</div>`
+    : `<div class="badge-circle-sm${b.imageUrl ? ' has-img' : ''}">${
+        b.imageUrl
+          ? `<img src="${b.imageUrl}" alt="" style="width:100%;height:100%;object-fit:cover;"/>`
+          : (b.icon || '🏅')
+      }</div>`;
+  return `<div class="badge-item badge-item-locked">${circle}
+    <div class="badge-label">${escapeHtml(b.label)}</div>${
+      b.collectionName ? '<div class="badge-level">À débloquer</div>' : ''
+    }</div>`;
+}
+
 // Fenêtre "Tous mes badges" — grille complète, chaque tuile cliquable pour zoomer.
+// Les badges obtenus s'affichent d'abord ; les badges encore disponibles
+// arrivent ensuite en gris (catalogue chargé en différé).
 function openBadgesModal() {
   if (!_allScenarioBadges.length) return;
   closeBadgesModal();
+  // Pictogrammes de catégorie (#ff-ic-*) : injectés au besoin.
+  if (window.FlaviaMarkers && FlaviaMarkers.ensure) FlaviaMarkers.ensure();
   // On garde l'index d'origine (_idx) dans _allScenarioBadges avant de filtrer/regrouper
   // par catégorie, sinon openBadgeZoom(idx) pointerait sur le mauvais badge une fois
   // l'ordre d'affichage changé.
   const withIdx = _allScenarioBadges.map((b, i) => ({ ...b, _idx: i }));
+  const tile = b => b.locked ? lockedBadgeTileHtml(b) : badgeTileHtml(b, b._idx);
   const overlay = document.createElement('div');
   overlay.id = 'badges-modal-overlay';
   overlay.className = 'badges-modal-overlay';
@@ -7834,11 +7897,24 @@ function openBadgesModal() {
         <div class="badges-modal-title">🏅 Mes badges (${_allScenarioBadges.length})</div>
         <button type="button" class="badges-modal-close" onclick="closeBadgesModal()">✕</button>
       </div>
-      <div class="badges-modal-scroll">${groupedBadgesHtml(withIdx, b => badgeTileHtml(b, b._idx))}</div>
+      <div class="badges-modal-scroll">${groupedBadgesHtml(withIdx, tile)}</div>
     </div>`;
   document.body.appendChild(overlay);
   document.body.style.overflow = 'hidden';
   overlay.addEventListener('click', e => { if (e.target === overlay) closeBadgesModal(); });
+
+  fetchBadgeCatalogue().then(catalogue => {
+    if (!overlay.isConnected) return;
+    const owned = new Set(withIdx.map(b => b.key).filter(Boolean));
+    const locked = catalogue.filter(c => !owned.has(c.key)).map(c => ({ ...c, locked: true }));
+    if (!locked.length) return;
+    const scroll = overlay.querySelector('.badges-modal-scroll');
+    const top = scroll.scrollTop;
+    scroll.innerHTML = groupedBadgesHtml([...withIdx, ...locked], tile);
+    scroll.scrollTop = top;
+    overlay.querySelector('.badges-modal-title').textContent =
+      `🏅 Mes badges (${withIdx.length}/${withIdx.length + locked.length})`;
+  }).catch(e => console.error('Erreur catalogue de badges:', e));
 }
 
 function closeBadgesModal() {
@@ -7992,6 +8068,7 @@ async function loadProfile() {
     });
 
     const scenarioBadgeEntries = uniqueScenarioBadges.map(c => ({
+      key: 'adv:' + c.adventure_id,
       date: c.completed_at ? new Date(c.completed_at) : new Date(0),
       imageUrl: c.adventures?.badge_thumb_url || c.adventures?.badge_image_url || '',
       icon: '🏅',
@@ -8001,6 +8078,7 @@ async function loadProfile() {
     const chapterBadgeEntries = (readChapters || [])
       .filter(u => u.flavia_chapters)
       .map(u => ({
+        key: 'ch:' + u.chapter_id,
         date: u.unlocked_at ? new Date(u.unlocked_at) : new Date(0),
         imageUrl: u.flavia_chapters?.stamp_thumb_url || u.flavia_chapters?.stamp_image_url || '',
         icon: u.flavia_chapters?.stamp_icon || '🧭',
@@ -8016,6 +8094,7 @@ async function loadProfile() {
       return true;
     });
     const bookBadgeEntries = uniqueBookCompletions.map(c => ({
+      key: 'book:' + c.book_id,
       date: c.completed_at ? new Date(c.completed_at) : new Date(0),
       imageUrl: c.professor_flint_books?.cover_thumb_url || c.professor_flint_books?.cover_image_url || '',
       icon: c.professor_flint_books?.emoji || '🎩',

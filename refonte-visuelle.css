@@ -311,3 +311,10 @@
 }
 #screen-auth .btn-guest:active { background: rgba(45,74,45,0.10); }
 #screen-auth .btn-guest + div { color: #2B2B2B !important; margin-top: 2px !important; font-size: 12px !important; }
+
+/* Fenêtre « Mes badges » : ouverte hors de #screen-profile, elle reprend le même
+   fond à relief que le profil public. */
+.badges-modal-card {
+  background: var(--beige-mid) var(--topo-pattern) repeat !important;
+  background-size: var(--topo-size) !important;
+}
