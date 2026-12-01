@@ -318,3 +318,51 @@
   background: var(--beige-mid) var(--topo-pattern) repeat !important;
   background-size: var(--topo-size) !important;
 }
+
+/* ================= BANDEAUX PROFIL + CLASSEMENT (vert à relief) ================= */
+.profile-avatar { width: 96px; height: 96px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.profile-name { font-family: 'Fraunces', Georgia, serif; font-size: 30px; font-weight: 700; color: var(--beige-light); line-height: 1.15; }
+.profile-pseudo { color: var(--amber); font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.profile-rank {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 14px 4px 8px;
+  border: 1px solid rgba(232,160,32,.55); border-radius: 20px;
+  background: rgba(245,237,216,.08); color: var(--amber); font-weight: 700; font-size: 14px;
+}
+.profile-rank img { width: 22px !important; height: 22px !important; vertical-align: middle !important; }
+.profile-edit-btn {
+  width: 28px; height: 28px; border-radius: 50%; border: none; padding: 0; cursor: pointer;
+  background: rgba(245,237,216,.16); color: var(--beige-light);
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.profile-stats { margin-top: -30px !important; }
+
+.ranking-hero {
+  flex-shrink: 0; margin-bottom: 16px; padding: 24px 0 0;
+  background: var(--green-dark) var(--topo-pattern-green) repeat;
+  background-size: var(--topo-size);
+}
+.ranking-hero-title {
+  text-align: center; padding: 0 16px 20px;
+  font-family: 'Fraunces', Georgia, serif; font-size: 25px; font-weight: 700;
+  color: var(--beige-light); line-height: 1.15;
+}
+.ranking-hero-rule { display: block; width: 44px; height: 2px; margin: 10px auto 0; border-radius: 1px; background: var(--amber); }
+.ranking-podium { display: flex; align-items: flex-end; gap: 8px; padding: 0 20px; }
+.podium-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.podium-av {
+  border-radius: 50%; overflow: hidden; border: 3px solid var(--amber); box-sizing: border-box;
+  background: var(--green-mid); flex-shrink: 0;
+}
+.podium-av-empty { background: rgba(245,237,216,.10); border: 2px dashed rgba(245,237,216,.30); }
+.podium-name {
+  margin-top: 6px; max-width: 100%; font-size: 13px; font-weight: 700; color: var(--beige-light);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.podium-empty { color: rgba(245,237,216,.4); }
+.podium-val { font-size: 12px; font-weight: 700; margin: 1px 0 8px; }
+.podium-block {
+  width: 100%; box-sizing: border-box; border-radius: 12px 12px 0 0; border-top: 3px solid var(--amber);
+  background: linear-gradient(180deg, rgba(245,237,216,.20), rgba(245,237,216,.07));
+  display: flex; align-items: flex-start; justify-content: center; padding-top: 10px;
+}
+.podium-block img { width: 44px; height: 44px; object-fit: contain; }
