@@ -150,28 +150,27 @@
 /* ================= HISTOIRE DE FLAVIA FLINT ================= */
 .fs-hero {
   aspect-ratio: auto;
-  padding: 66px 20px 58px; text-align: center;
+  padding: 72px 16px 54px;
   background: var(--green-dark) var(--topo-pattern-green) repeat;
   background-size: var(--topo-size);
 }
 .fs-hero::before { display: none; }
-.fs-hero-back, .fs-hero-icon-btn, .fs-hero-compass {
-  background: rgba(245,237,216,.14); backdrop-filter: none;
-}
+.fs-hero-back, .fs-hero-icon-btn { background: rgba(245,237,216,.14); backdrop-filter: none; }
+.fs-hero-kicker { font-size: 11px; font-weight: 700; letter-spacing: .12em; color: var(--amber); }
 .fs-hero-title {
-  font-family: 'Fraunces', Georgia, serif; font-size: 25px; font-weight: 700;
+  margin: 4px 0 16px;
+  font-family: 'Fraunces', Georgia, serif; font-size: 27px; font-weight: 700;
   color: var(--beige-light); line-height: 1.15;
 }
-.fs-hero-sub { margin-top: 12px; font-size: 13px; color: rgba(245,237,216,.78); line-height: 1.4; }
-#flavia-story-content {
-  background: var(--beige-mid) var(--topo-pattern) repeat !important;
-  background-size: var(--topo-size) !important;
+.fs-hero-tiles { display: flex; gap: 10px; }
+.fs-tile {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 14px;
+  background: rgba(245,237,216,.10); border: 1px solid rgba(245,237,216,.16);
 }
-
-#flavia-story-content [style*="card-parchment.webp"] {
-  background: var(--beige-light) !important;
-  border-color: rgba(45,74,45,0.18) !important;
-}
+.fs-tile img { width: 44px !important; height: 44px !important; flex-shrink: 0; vertical-align: middle !important; }
+.fs-tile-num { font-family: 'Fraunces', Georgia, serif; font-size: 20px; font-weight: 700; color: var(--beige-light); line-height: 1.1; }
+.fs-tile-lbl { margin-top: 2px; font-size: 11px; line-height: 1.25; color: rgba(245,237,216,.75); }
 
 /* ================= FIN D'AVENTURE (écran de récompense) ================= */
 .reward-v2-top {
