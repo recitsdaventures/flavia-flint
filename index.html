@@ -2852,9 +2852,8 @@
        ÉCRAN HISTOIRE DE FLAVIA FLINT
   ═══════════════════════════════════ -->
   <div id="screen-flavia-story" class="screen">
-    <!-- Hero : image dédiée fournie par l'utilisateur, sans header standard ni
-         barre secondaire — bouton retour, cloche, réglages et solde de boussoles
-         incrustés directement sur l'illustration. -->
+    <!-- Hero : vert à relief, sans header standard — bouton retour, solde de
+         boussoles, cloche et réglages en haut, titre et sous-titre dessous. -->
     <div class="fs-hero">
       <button class="fs-hero-back" onclick="goToScreen('home', document.getElementById('nav-home'))">←</button>
       <div class="fs-hero-icons">
@@ -2867,6 +2866,8 @@
         </div>
         <button id="settings-btn-story" class="fs-hero-icon-btn" onclick="toggleSettingsMenu()">☰</button>
       </div>
+      <div class="fs-hero-title">L'Histoire de Flavia Flint<span class="ranking-hero-rule"></span></div>
+      <div class="fs-hero-sub">Termine des aventures pour gagner des boussoles</div>
     </div>
     <!-- Contenu -->
     <div style="flex:1;overflow-y:auto;padding:16px;background:#F5EDD8 url('parchment-tile.webp') repeat;" id="flavia-story-content">
