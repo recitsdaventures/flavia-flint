@@ -9951,6 +9951,13 @@ async function awardCompasses(userId, amount, balanceBefore = null) {
   }
 }
 
+// Un chapitre est lisible seulement s'il est publié ET possède du contenu
+// (scènes ou texte). Sinon : « pas encore disponible », même avec assez de boussoles.
+function isChapterReady(ch) {
+  return !!ch && ch.is_published === true &&
+    ((Array.isArray(ch.scenes) && ch.scenes.length > 0) || !!ch.content);
+}
+
 async function loadFlaviaStory() {
   const content = document.getElementById('flavia-story-content');
   if (!content) return;
@@ -9991,6 +9998,7 @@ async function loadFlaviaStory() {
       const isUnlocked  = unlockedMap.hasOwnProperty(ch.id);
       const hasBeenRead = unlockedMap[ch.id];
       const canAfford   = balance >= ch.unlock_cost;
+      const isReady     = isChapterReady(ch);
 
       if (isUnlocked) {
         // DÉBLOQUÉ — pas de bouton (surcharge visuelle inutile puisque toute
@@ -10014,6 +10022,23 @@ async function loadFlaviaStory() {
 
       // VERROUILLÉ
       const missing = ch.unlock_cost - balance;
+      if (!isReady) {
+        return `
+        <div style="
+          background:#E9D4A3 url('card-parchment.webp') repeat;background-size:200px 200px;
+          border-radius:14px;padding:14px 16px;margin-bottom:10px;
+          border:1px solid rgba(120,74,28,0.18);opacity:0.75;
+        ">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <span style="font-size:24px;">${iconImg('lock')}</span>
+            <div style="flex:1;">
+              <div style="font-size:14px;font-weight:700;color:#9CA3AF;">${ch.title}</div>
+              <div style="font-size:12px;color:#374151;">Coût : ${iconImg('compass')} ${ch.unlock_cost} boussoles</div>
+            </div>
+            <div style="font-size:11px;font-weight:700;color:#4A5A4A;border:1px solid rgba(45,74,45,0.35);border-radius:10px;padding:3px 9px;white-space:nowrap;">Pas encore disponible</div>
+          </div>
+        </div>`;
+      }
       return `
         <div style="
           background:#E9D4A3 url('card-parchment.webp') repeat;background-size:200px 200px;
@@ -10054,6 +10079,14 @@ async function unlockChapter(chapterId, cost) {
   if (!userId) return;
 
   try {
+    // Garde-fou : jamais de débit pour un chapitre non publié ou vide
+    const chk = await supaFetch(`flavia_chapters?id=eq.${chapterId}&select=id,is_published,content,scenes`);
+    if (!isChapterReady(chk[0])) {
+      alert("Ce chapitre n'est pas encore disponible.");
+      loadFlaviaStory();
+      return;
+    }
+
     // Déduire les boussoles
     const playerData = await supaFetch(`players?id=eq.${userId}&select=compass_balance`);
     const currentBalance = playerData[0]?.compass_balance || 0;
