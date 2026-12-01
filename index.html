@@ -3071,6 +3071,7 @@
 // HISTOIRE DE FLAVIA FLINT — MONNAIE BOUSSOLES
 // ══════════════════════════════════════════
 const COMPASS_PER_ADVENTURE = 10; // Boussoles gagnées par scénario terminé
+const COMPASS_PER_TRESOR = 1;     // Boussoles gagnées par trésor oublié (coffre caché) trouvé
 
 // Icône boussole fixe (remplace les anciens emojis choisis par aventure/livre)
 function compassIconSVG(size = 32, color = '#FFFFFF') {
@@ -7162,7 +7163,8 @@ async function renderRewardMode() {
         console.error('Erreur vérification complétion existante:', e);
         isFirstCompletion = false; // par prudence, en cas d'erreur réseau on n'attribue pas
       }
-      const givesCompasses = isFirstCompletion && currentAdv.content_type !== 'tresors_oublies';
+      const compassReward = currentAdv.content_type === 'tresors_oublies' ? COMPASS_PER_TRESOR : COMPASS_PER_ADVENTURE;
+      const givesCompasses = isFirstCompletion;
       // Solde lu AVANT l'enregistrement : la base crédite elle-même les boussoles
       const compassesBefore = givesCompasses ? await readCompassBalance(userId) : null;
       await trySupaWrite('adventure_completions', {
@@ -7179,14 +7181,10 @@ async function renderRewardMode() {
 
       if (isFirstCompletion) {
         // Récompense en boussoles (monnaie de l'Histoire de Flavia Flint)
-        // — uniquement à la première complétion, pas de gain infini au replay,
-        // et uniquement pour les aventures narratives de Flavia : les Trésors
-        // oubliés (boîtes physiques) ont déjà leur propre récompense (XP +
-        // progression de collection) et ne touchent pas à cette monnaie.
-        if (currentAdv.content_type !== 'tresors_oublies') {
-          awardCompasses(userId, COMPASS_PER_ADVENTURE, compassesBefore);
-          compassesEarned = COMPASS_PER_ADVENTURE;
-        }
+        // — uniquement à la première complétion, pas de gain infini au replay.
+        // 10 par aventure, 1 par trésor oublié (le trigger SQL applique la même règle).
+        awardCompasses(userId, compassReward, compassesBefore);
+        compassesEarned = compassReward;
       } else {
         console.log('[finishAdventure] Scénario déjà complété par ce joueur — boussoles non réattribuées (anti-doublon)');
       }
@@ -8221,7 +8219,7 @@ async function loadProfile() {
           <div style="color:#F5EDD8;font-size:28px;font-weight:800;margin-top:2px;text-shadow:0 1px 2px rgba(0,0,0,0.5);">${iconImg('compass')} ${compassBalance}</div>
         </div>
         <div style="position:relative;text-align:right;">
-          <div style="color:rgba(245,237,216,0.75);font-size:12px;text-shadow:0 1px 2px rgba(0,0,0,0.5);">+${COMPASS_PER_ADVENTURE} par aventure terminée</div>
+          <div style="color:rgba(245,237,216,0.75);font-size:12px;text-shadow:0 1px 2px rgba(0,0,0,0.5);">+${COMPASS_PER_ADVENTURE} par aventure · +${COMPASS_PER_TRESOR} par trésor</div>
           <button onclick="goToScreen('flavia-story',null)" style="margin-top:6px;background:rgba(232,160,32,0.18);border:1px solid rgba(232,160,32,0.5);border-radius:8px;color:#F5EDD8;padding:5px 12px;font-size:12px;cursor:pointer;">
             ${iconImg('book')} Voir l'histoire →
           </button>
@@ -9913,7 +9911,7 @@ function updateCompassBalanceDisplay(balance) {
   const home  = document.getElementById('compass-balance-home');
   const story = document.getElementById('compass-balance-story');
   if (home)  home.innerHTML  = `${iconImg('compass')} ${balance} boussole${balance > 1 ? 's' : ''}`;
-  if (story) story.innerHTML = `${iconImg('compass', 44)}<div><div class="fs-tile-num">${balance}</div><div class="fs-tile-lbl">boussole${balance > 1 ? 's' : ''} · +10 par aventure</div></div>`;
+  if (story) story.innerHTML = `${iconImg('compass', 44)}<div><div class="fs-tile-num">${balance}</div><div class="fs-tile-lbl">boussole${balance > 1 ? 's' : ''} · +1 par trésor</div></div>`;
 }
 
 // Pastille « chapitres lus » du bandeau de l'Histoire.
