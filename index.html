@@ -9697,10 +9697,13 @@ function renderRankRow(player, isMe) {
 
 // Podium top 3 du bandeau classement : trois colonnes (2 · 1 · 3) avec avatar,
 // pseudo, score et médaille. Une place vide reste affichée, en pointillés.
+// Tailles réduites le 02/12/2026 (demande Firmin) pour laisser plus de
+// place à la liste de joueurs sous le bandeau, sans perdre la hiérarchie
+// visuelle 1er > 2e > 3e.
 const PODIUM_STYLE = {
-  1: { ring: '#E8A020', val: '#E8A020', h: 104, av: 72 },
-  2: { ring: '#9AA3A8', val: '#C9D0D4', h: 74,  av: 60 },
-  3: { ring: '#B0743C', val: '#D69A62', h: 56,  av: 60 }
+  1: { ring: '#E8A020', val: '#E8A020', h: 66, av: 54 },
+  2: { ring: '#9AA3A8', val: '#C9D0D4', h: 46, av: 44 },
+  3: { ring: '#B0743C', val: '#D69A62', h: 34, av: 44 }
 };
 function renderPodiumColumn(player, rank) {
   const st = PODIUM_STYLE[rank];

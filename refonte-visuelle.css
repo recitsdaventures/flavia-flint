@@ -361,16 +361,18 @@
 .profile-stats { margin-top: -30px !important; }
 
 .ranking-hero {
-  flex-shrink: 0; margin-bottom: 16px; padding: 24px 0 0;
+  /* Réduit (02/12/2026, demandé par Firmin) pour laisser plus de place à la
+     liste en dessous : moins de monde visible sans scroller sinon. */
+  flex-shrink: 0; margin-bottom: 8px; padding: 14px 0 0;
   background: var(--green-dark) var(--topo-pattern-green) repeat;
   background-size: var(--topo-size);
 }
 .ranking-hero-title {
-  text-align: center; padding: 0 16px 20px;
-  font-family: 'Fraunces', Georgia, serif; font-size: 25px; font-weight: 700;
+  text-align: center; padding: 0 16px 10px;
+  font-family: 'Fraunces', Georgia, serif; font-size: 19px; font-weight: 700;
   color: var(--beige-light); line-height: 1.15;
 }
-.ranking-hero-rule { display: block; width: 44px; height: 2px; margin: 10px auto 0; border-radius: 1px; background: var(--amber); }
+.ranking-hero-rule { display: block; width: 36px; height: 2px; margin: 6px auto 0; border-radius: 1px; background: var(--amber); }
 .ranking-podium { display: flex; align-items: flex-end; gap: 8px; padding: 0 20px; }
 .podium-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
 .podium-av {
@@ -379,14 +381,17 @@
 }
 .podium-av-empty { background: rgba(245,237,216,.10); border: 2px dashed rgba(245,237,216,.30); }
 .podium-name {
-  margin-top: 6px; max-width: 100%; font-size: 13px; font-weight: 700; color: var(--beige-light);
+  margin-top: 4px; max-width: 100%; font-size: 12px; font-weight: 700; color: var(--beige-light);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .podium-empty { color: rgba(245,237,216,.4); }
-.podium-val { font-size: 12px; font-weight: 700; margin: 1px 0 8px; }
+.podium-val { font-size: 11px; font-weight: 700; margin: 1px 0 5px; }
 .podium-block {
+  /* padding-top et taille de la médaille réduits avec la hauteur du
+     podium (02/12/2026) : l'ancien padding de 10px + icône 44px ne
+     tenait plus dans le socle du 3e (34px de haut désormais). */
   width: 100%; box-sizing: border-box; border-radius: 12px 12px 0 0; border-top: 3px solid var(--amber);
   background: linear-gradient(180deg, rgba(245,237,216,.20), rgba(245,237,216,.07));
-  display: flex; align-items: flex-start; justify-content: center; padding-top: 10px;
+  display: flex; align-items: flex-start; justify-content: center; padding-top: 6px;
 }
-.podium-block img { width: 44px; height: 44px; object-fit: contain; }
+.podium-block img { width: 26px; height: 26px; object-fit: contain; }
