@@ -9858,12 +9858,18 @@ function renderPodiumColumn(player, rank) {
   const st = PODIUM_STYLE[rank];
   // Rivaux fictifs : avatar/pseudo/score s'affichent normalement, mais pas
   // de clic (pas de vraie fiche profil derrière).
-  const open = (player && !player._isRival) ? `onclick="openPlayerProfile('${player.id}')" style="cursor:pointer;"` : '';
+  // Le clic et le style sont séparés : avant, la taille de l'avatar était
+  // injectée par un .replace('style="', …) sur la chaîne du clic, qui est vide
+  // pour un rival fictif → l'avatar perdait sa taille et sa bordure et
+  // remplissait toute la colonne (ronds énormes dans le podium).
+  const clickable = !!(player && !player._isRival);
+  const click = clickable ? `onclick="openPlayerProfile('${player.id}')"` : '';
+  const cursor = clickable ? 'cursor:pointer;' : '';
   const avatar = player
-    ? `<div class="podium-av" ${open.replace('style="', `style="width:${st.av}px;height:${st.av}px;border-color:${st.ring};`)}>${avatarImgTag(player.avatar_emoji)}</div>`
+    ? `<div class="podium-av" ${click} style="width:${st.av}px;height:${st.av}px;border-color:${st.ring};${cursor}">${avatarImgTag(player.avatar_emoji)}</div>`
     : `<div class="podium-av podium-av-empty" style="width:${st.av}px;height:${st.av}px;"></div>`;
   const text = player
-    ? `<div class="podium-name" ${open}>${escapeHtml(player.pseudo || '?')}</div>
+    ? `<div class="podium-name" ${click} style="${cursor}">${escapeHtml(player.pseudo || '?')}</div>
        <div class="podium-val" style="color:${st.val};">${player.podiumValue || ''}</div>`
     : `<div class="podium-name podium-empty">- - -</div><div class="podium-val">&nbsp;</div>`;
   return `<div class="podium-col">${avatar}${text}
