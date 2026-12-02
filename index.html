@@ -2243,7 +2243,7 @@
       </div>
       <div class="landing-ctas">
         <button class="btn-primary" onclick="goFromLanding('signup')">Commencer l'aventure →</button>
-        <button class="btn-outline" onclick="goFromLanding('login')">J'ai déjà un compte</button>
+        <button class="btn-outline" data-skip-intro onclick="goFromLanding('login')">J'ai déjà un compte</button>
       </div>
     </div>
   </div>
@@ -11005,8 +11005,16 @@ function armSplashVideo() {
 // tap pendant son affichage (z-index full-screen), donc ce tap ne peut
 // arriver qu'une fois la page d'inscription visible.
 function armFlaviaIntroOnFirstTouch() {
-  const trigger = () => {
+  const trigger = (e) => {
     document.removeEventListener('pointerdown', trigger);
+    // Joueur qui a déjà un compte (réinstallation, nouveau téléphone) : son
+    // premier tap est sur « J'ai déjà un compte » → pas de notification ni de
+    // chapitre 0, on ne lui fait pas revivre l'introduction.
+    if (e && e.target && e.target.closest && e.target.closest('[data-skip-intro]')) {
+      _introChapterPending = null;
+      trackC0('chapter0_skipped_has_account');
+      return;
+    }
     if (!_introChapterPending) return;
     const chapter = _introChapterPending;
     _introChapterPending = null; // consommé, ne s'affiche qu'une seule fois
@@ -11068,6 +11076,13 @@ function togglePw(inputId, btn) {
 // ══════════════════════════════════════════
 function goFromLanding(tab) {
   localStorage.setItem('ff_visited', '1');
+  if (tab === 'login') {
+    // Filet de sécurité (ex. notification déjà affichée par un tap précédent) :
+    // un joueur qui se connecte ne doit jamais voir le chapitre 0.
+    _introChapterPending = null;
+    window._pendingIntroChapterForNotif = null;
+    document.getElementById('flavia-notif-overlay')?.remove();
+  }
   showAuthTab(tab);
   goToScreen('auth', null);
 }
