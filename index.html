@@ -9597,6 +9597,68 @@ async function searchRanking(query) {
   await renderRankingRows(currentPlayer?.id);
 }
 
+// ══════════════════════════════════════════
+// RIVAUX DU CLASSEMENT (personnages fictifs)
+// Mélangés au classement "Général" (uniquement) pour qu'il paraisse vivant
+// même avec peu de vrais joueurs (demandé par Firmin, 02/12/2026). Chaque
+// rival a un XP recalculé à la volée, jamais stocké : une approche
+// exponentielle vers un plafond personnel (target_fraction), lui-même une
+// fraction du XP max RÉELLEMENT obtenable dans l'app aujourd'hui (plafond
+// recalculé dynamiquement — il grossit tout seul quand Firmin publie du
+// contenu). Pas de tâche planifiée à maintenir : la progression "au fil des
+// semaines" vient simplement du temps écoulé depuis start_date.
+let _rivalXpCapCache = null;
+async function getRivalXpCap() {
+  if (_rivalXpCapCache != null) return _rivalXpCapCache;
+  try {
+    const [advs, caches, books, qrs] = await Promise.all([
+      supaFetch('adventures?status=eq.published&select=xp_reward'),
+      supaFetch('virtual_caches?status=eq.published&select=xp_reward'),
+      supaFetch('professor_flint_books?status=eq.published&select=xp_reward'),
+      supaFetch('partner_qr_codes?is_active=eq.true&select=xp_reward'),
+    ]);
+    const sum = arr => (arr || []).reduce((s, r) => s + (r.xp_reward || 0), 0);
+    // +150 : bonus ponctuel "avis Google" (xp_validation_requests), la seule
+    // source d'XP qui n'est pas liée à une liste d'éléments publiés.
+    _rivalXpCapCache = sum(advs) + sum(caches) + sum(books) + sum(qrs) + 150;
+  } catch (e) {
+    console.error('Erreur calcul plafond XP rivaux:', e);
+    _rivalXpCapCache = 1200; // repli raisonnable si le calcul échoue
+  }
+  return _rivalXpCapCache;
+}
+
+// Progression exponentielle bornée : part de initial_fraction (historique
+// avant la mise en place de la fonctionnalité) et comble la moitié de
+// l'écart restant vers target_fraction toutes les half_life_weeks semaines.
+function computeRivalXp(rival, capXp) {
+  const start = new Date(rival.start_date).getTime();
+  const weeksElapsed = Math.max(0, (Date.now() - start) / (7 * 24 * 3600 * 1000));
+  const hl = rival.half_life_weeks || 8;
+  const progress = rival.initial_fraction + (1 - rival.initial_fraction) * (1 - Math.pow(2, -weeksElapsed / hl));
+  const frac = Math.min(1, progress) * rival.target_fraction;
+  return Math.max(0, Math.round(Math.min(capXp, frac * capXp)));
+}
+
+async function loadActiveRivals() {
+  try {
+    const rivals = await supaFetch('rival_players?active=eq.true&select=*');
+    if (!rivals || !rivals.length) return [];
+    const capXp = await getRivalXpCap();
+    return rivals.map(r => ({
+      id: r.id,
+      pseudo: r.pseudo,
+      avatar_emoji: r.avatar_emoji,
+      team_name: null,
+      total_xp: computeRivalXp(r, capXp),
+      _isRival: true
+    }));
+  } catch (e) {
+    console.error('Erreur chargement rivaux classement:', e);
+    return [];
+  }
+}
+
 async function renderRankingRows(userId) {
   const rowsEl       = document.getElementById('ranking-rows');
   const paginationEl = document.getElementById('ranking-pagination');
@@ -9610,8 +9672,17 @@ async function renderRankingRows(userId) {
     if (rankingSearchQuery.trim()) {
       query += `&pseudo=ilike.*${encodeURIComponent(rankingSearchQuery.trim())}*`;
     }
-    const allPlayers = await supaFetch(query);
+    let allPlayers = await supaFetch(query);
     console.log('Joueurs classement:', allPlayers.length, allPlayers);
+
+    // Rivaux fictifs mélangés uniquement hors recherche : "Rechercher un
+    // joueur" doit rester une vraie recherche parmi les joueurs réels.
+    if (!rankingSearchQuery.trim()) {
+      const rivals = await loadActiveRivals();
+      if (rivals.length) {
+        allPlayers = allPlayers.concat(rivals).sort((a, b) => (b.total_xp || 0) - (a.total_xp || 0));
+      }
+    }
 
     if (!rankingSearchQuery) renderPodium(allPlayers);
 
@@ -9753,8 +9824,10 @@ function renderRankingList(container, players, myId) {
 function renderRankRow(player, isMe) {
   const medals = [iconImg('medal-1'), iconImg('medal-2'), iconImg('medal-3')];
   const rankDisplay = player.rank <= 3 ? medals[player.rank - 1] : `#${player.rank}`;
+  // Rivaux fictifs : pas de fiche profil réelle à ouvrir, donc pas de clic.
+  const rowClick = player._isRival ? '' : `onclick="openPlayerProfile('${player.id}')"`;
   return `
-    <div onclick="openPlayerProfile('${player.id}')" style="cursor:pointer;display:flex;align-items:center;gap:10px;background:${isMe ? '#FFF7F4' : "#E9D4A3 url('card-parchment.webp') repeat"};background-size:${isMe ? 'auto' : '200px 200px'};border:${isMe ? '2px solid var(--terra)' : '1px solid rgba(120,74,28,0.18)'};border-radius:12px;padding:10px 14px;margin-bottom:8px;">
+    <div ${rowClick} style="cursor:${player._isRival ? 'default' : 'pointer'};display:flex;align-items:center;gap:10px;background:${isMe ? '#FFF7F4' : "#E9D4A3 url('card-parchment.webp') repeat"};background-size:${isMe ? 'auto' : '200px 200px'};border:${isMe ? '2px solid var(--terra)' : '1px solid rgba(120,74,28,0.18)'};border-radius:12px;padding:10px 14px;margin-bottom:8px;">
       <div style="font-size:18px;font-weight:800;min-width:32px;text-align:center;color:${player.rank === 1 ? '#F59E0B' : player.rank === 2 ? '#9CA3AF' : player.rank === 3 ? '#B45309' : 'var(--text-mid)'};">
         ${rankDisplay}
       </div>
@@ -9783,7 +9856,9 @@ const PODIUM_STYLE = {
 };
 function renderPodiumColumn(player, rank) {
   const st = PODIUM_STYLE[rank];
-  const open = player ? `onclick="openPlayerProfile('${player.id}')" style="cursor:pointer;"` : '';
+  // Rivaux fictifs : avatar/pseudo/score s'affichent normalement, mais pas
+  // de clic (pas de vraie fiche profil derrière).
+  const open = (player && !player._isRival) ? `onclick="openPlayerProfile('${player.id}')" style="cursor:pointer;"` : '';
   const avatar = player
     ? `<div class="podium-av" ${open.replace('style="', `style="width:${st.av}px;height:${st.av}px;border-color:${st.ring};`)}>${avatarImgTag(player.avatar_emoji)}</div>`
     : `<div class="podium-av podium-av-empty" style="width:${st.av}px;height:${st.av}px;"></div>`;
