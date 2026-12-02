@@ -820,6 +820,46 @@
   }
   .btn-guest:active { background: rgba(255,255,255,0.08); }
 
+  /* ── CHOIX APRÈS LE CHAPITRE 0 (jouer sans compte / créer un compte) ── */
+  .c0-next-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 9999;
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+  }
+  .c0-next-card {
+    background: var(--beige-light); border-radius: 24px;
+    padding: 28px 22px 22px; width: 100%; max-width: 340px; text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    display: flex; flex-direction: column; gap: 12px;
+    animation: popupAppear 0.4s cubic-bezier(0.68,-0.55,0.265,1.55) forwards;
+  }
+  .c0-next-title { font-size: 21px; font-weight: 800; color: var(--green-dark); }
+  .c0-next-sub { font-size: 14px; line-height: 1.45; color: #2B2B2B; margin-bottom: 4px; }
+  .c0-next-secondary {
+    width: 100%; background: transparent; border: 2px solid var(--green-dark);
+    color: var(--green-dark); border-radius: var(--radius-md);
+    padding: 13px 20px; font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  .c0-next-secondary:active { background: rgba(45,74,45,0.10); }
+  .c0-next-link {
+    background: none; border: none; color: var(--green-dark); cursor: pointer;
+    font-size: 13px; font-weight: 600; text-decoration: underline; padding: 4px;
+  }
+  .c0-next-note { font-size: 12px; line-height: 1.4; color: #2B2B2B; }
+  #screen-auth .auth-guest-top {
+    display: block; width: 100%; background: none; border: none; cursor: pointer;
+    text-align: center; font-size: 13px; line-height: 1.4; color: #2B2B2B; padding: 6px 4px;
+  }
+  #screen-auth .auth-guest-top strong { color: var(--green-dark); text-decoration: underline; white-space: nowrap; font-size: 14px; }
+  .auth-optional { border-top: 1px dashed rgba(45,74,45,0.35); padding-top: 4px; }
+  .auth-optional > summary {
+    cursor: pointer; font-size: 13px; font-weight: 700; color: var(--green-dark);
+    padding: 8px 0; list-style: none;
+  }
+  .auth-optional > summary::-webkit-details-marker { display: none; }
+  .auth-optional > summary::before { content: '＋ '; }
+  .auth-optional[open] > summary::before { content: '－ '; }
+  .auth-optional > .auth-field { margin-top: 12px; }
+
   .guest-gate {
     flex: 1; display: flex; flex-direction: column;
     align-items: center; justify-content: center;
@@ -2222,6 +2262,8 @@
         <div class="auth-subline" id="auth-subline">Connectez-vous pour continuer votre aventure.</div>
       </div>
 
+      <button class="auth-guest-top" type="button" onclick="enterGuestMode()">Pas envie de t'inscrire maintenant ?<br><strong>Jouer sans compte →</strong></button>
+
       <div class="auth-tabs" id="auth-tabs-row">
         <button class="auth-tab active" onclick="showAuthTab('login')">Connexion</button>
         <button class="auth-tab"        onclick="showAuthTab('signup')">Inscription</button>
@@ -2321,6 +2363,18 @@
              concernent donc l'adulte responsable, pas l'enfant. Pas de téléphone
              demandé ici (frein jugé trop important pour l'utilité actuelle). -->
         <div class="auth-field">
+          <label for="signup-password">Mot de passe</label>
+          <div class="pw-wrap field-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <input type="password" id="signup-password" placeholder="6 caractères minimum"
+                   autocomplete="new-password"
+                   onkeydown="if(event.key==='Enter') handleSignup()"/>
+            <button class="pw-toggle" type="button" onclick="togglePw('signup-password',this)" tabindex="-1">👁️</button>
+          </div>
+        </div>
+        <details class="auth-optional">
+          <summary>Compléter mon profil (facultatif)</summary>
+          <div class="auth-field">
           <label for="signup-first-name">Ton prénom (parent/responsable)</label>
           <div class="field-icon-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -2341,16 +2395,7 @@
             <input type="text" id="signup-city" placeholder="Ex : Draguignan" autocomplete="address-level2"/>
           </div>
         </div>
-        <div class="auth-field">
-          <label for="signup-password">Mot de passe</label>
-          <div class="pw-wrap field-icon-wrap">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            <input type="password" id="signup-password" placeholder="6 caractères minimum"
-                   autocomplete="new-password"
-                   onkeydown="if(event.key==='Enter') handleSignup()"/>
-            <button class="pw-toggle" type="button" onclick="togglePw('signup-password',this)" tabindex="-1">👁️</button>
-          </div>
-        </div>
+        </details>
         <div class="checkbox-label-wrap">
           <label class="checkbox-label">
             <input type="checkbox" id="signup-parental"/>
@@ -2514,43 +2559,43 @@
     <div class="tuto-slides-wrap" id="tuto-slides">
       <div class="tuto-slide active">
         <div class="tuto-medal">
-          <img class="tuto-medal-bg" src="tuto-1-bienvenue.webp" alt="" aria-hidden="true">
-          <img class="tuto-medal-fg" src="tuto-1-bienvenue.webp" alt="">
+          <img class="tuto-medal-bg" src="tuto-1-bienvenue.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
+          <img class="tuto-medal-fg" src="tuto-1-bienvenue.webp" alt="" loading="lazy" decoding="async">
         </div>
         <div class="tuto-text"><h2>Bienvenue dans les aventures de Flavia Flint</h2><p>Choisis un parcours et lance l'aventure. Flavia t'accompagne du début à la fin.</p></div>
       </div>
       <div class="tuto-slide">
         <div class="tuto-medal">
-          <img class="tuto-medal-bg" src="tuto-2-boussole.webp" alt="" aria-hidden="true">
-          <img class="tuto-medal-fg" src="tuto-2-boussole.webp" alt="">
+          <img class="tuto-medal-bg" src="tuto-2-boussole.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
+          <img class="tuto-medal-fg" src="tuto-2-boussole.webp" alt="" loading="lazy" decoding="async">
         </div>
         <div class="tuto-text"><h2>Suis la boussole</h2><p>Flavia te présente ta mission, puis te guide d'étape en étape à travers le village.</p></div>
       </div>
       <div class="tuto-slide">
         <div class="tuto-medal">
-          <img class="tuto-medal-bg" src="tuto-3-enigmes.webp" alt="" aria-hidden="true">
-          <img class="tuto-medal-fg" src="tuto-3-enigmes.webp" alt="">
+          <img class="tuto-medal-bg" src="tuto-3-enigmes.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
+          <img class="tuto-medal-fg" src="tuto-3-enigmes.webp" alt="" loading="lazy" decoding="async">
         </div>
         <div class="tuto-text"><h2>Résous les énigmes</h2><p>Observe bien autour de toi : la réponse se cache sur place. Bloqué ? Des indices peuvent t'aider.</p></div>
       </div>
       <div class="tuto-slide">
         <div class="tuto-medal">
-          <img class="tuto-medal-bg" src="tuto-4-badges.webp" alt="" aria-hidden="true">
-          <img class="tuto-medal-fg" src="tuto-4-badges.webp" alt="">
+          <img class="tuto-medal-bg" src="tuto-4-badges.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
+          <img class="tuto-medal-fg" src="tuto-4-badges.webp" alt="" loading="lazy" decoding="async">
         </div>
         <div class="tuto-text"><h2>Gagne des badges et des points</h2><p>Chaque aventure terminée te rapporte un badge à collectionner et des points.</p></div>
       </div>
       <div class="tuto-slide">
         <div class="tuto-medal">
-          <img class="tuto-medal-bg" src="tuto-5-classement.webp" alt="" aria-hidden="true">
-          <img class="tuto-medal-fg" src="tuto-5-classement.webp" alt="">
+          <img class="tuto-medal-bg" src="tuto-5-classement.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
+          <img class="tuto-medal-fg" src="tuto-5-classement.webp" alt="" loading="lazy" decoding="async">
         </div>
         <div class="tuto-text"><h2>Grimpe au classement</h2><p>Tes points te font monter dans le classement des explorateurs.</p></div>
       </div>
       <div class="tuto-slide">
         <div class="tuto-medal">
-          <img class="tuto-medal-bg" src="tuto-6-tresor.webp" alt="" aria-hidden="true">
-          <img class="tuto-medal-fg" src="tuto-6-tresor.webp" alt="">
+          <img class="tuto-medal-bg" src="tuto-6-tresor.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
+          <img class="tuto-medal-fg" src="tuto-6-tresor.webp" alt="" loading="lazy" decoding="async">
         </div>
         <div class="tuto-text"><h2>La chasse au trésor ultime</h2><p>Les mieux classés accèdent à la grande chasse au trésor annuelle, avec de nombreux lots à gagner.</p></div>
       </div>
@@ -3346,6 +3391,14 @@ async function checkExistingSession() {
         localStorage.setItem('ff_intro_seen', '1');
         localStorage.setItem('ff_visited', '1');
         _introChapterPending = chapters[0];
+        // Précharge les scènes + le tampon dès maintenant (le splash dure 5 s) :
+        // la 1re image est déjà là quand le joueur ouvre la notification.
+        try {
+          preloadImages([
+            ...(chapters[0].scenes || []).map(sc => sc.image_thumb_url || sc.image_url || ''),
+            chapters[0].stamp_thumb_url || chapters[0].stamp_image_url || ''
+          ]);
+        } catch (e) {}
         armFlaviaIntroOnFirstTouch();
         goToScreen('landing', null);
         return false;
@@ -6169,6 +6222,29 @@ function preloadImages(urls) {
     img.src = url;
   });
 }
+
+// Les 6 images du tutoriel (~1 Mo) ne sont plus chargées à l'ouverture de
+// l'app (loading="lazy" dans le HTML) : elles passaient avant le chapitre 0.
+// On les réchauffe en arrière-plan une fois le chapitre 0 terminé (ou après
+// 12 s si le joueur n'est pas dedans) pour que le tutoriel reste instantané.
+let _tutoWarmed = false;
+function warmTutorialImages() {
+  if (_tutoWarmed) return;
+  // Économie de données : pas de préchargement en arrière-plan en mode
+  // « économiseur de données » ni en connexion lente (le chargement différé
+  // du HTML prend alors le relais au moment où le tutoriel s'ouvre).
+  const conn = navigator.connection;
+  if (conn && (conn.saveData || /(^|-)[23]g$/.test(conn.effectiveType || ''))) return;
+  _tutoWarmed = true;
+  preloadImages([...document.querySelectorAll('img.tuto-medal-fg')].map(i => i.getAttribute('src')));
+}
+window.addEventListener('load', () => {
+  const tick = () => {
+    if (document.getElementById('app')?.classList.contains('chapter0-mode')) { setTimeout(tick, 4000); return; }
+    warmTutorialImages();
+  };
+  setTimeout(tick, 12000);
+});
 
 function typewriterAdvNb(text, { hasInteraction = false, onRevealed = null, onAdvance = null } = {}) {
   const el = document.getElementById('adv-nb-text');
@@ -10962,6 +11038,7 @@ function showFlaviaMessageNotification(chapter) {
     </div>`;
   document.body.appendChild(overlay);
   window._pendingIntroChapterForNotif = chapter;
+  trackC0('chapter0_notif_shown');
 }
 function openFlaviaIntroFromNotif() {
   const overlay = document.getElementById('flavia-notif-overlay');
@@ -11058,6 +11135,7 @@ function startSceneChapter(chapter, introMode = false) {
 // Marque l'intro comme vue immédiatement : même si l'appli est fermée avant
 // la fin, elle ne sera pas rejouée au prochain lancement.
 function startChapterFromIntro(chapter) {
+  trackC0('chapter0_start');
   localStorage.setItem('ff_intro_seen', '1');
   localStorage.setItem('ff_visited', '1');
   startSceneChapter(chapter, true);
@@ -11074,6 +11152,7 @@ function renderChapitre0Dots() {
 
 function renderChapitre0Scene() {
   const scene = chapitre0State.scenes[chapitre0State.index];
+  if (chapitre0State.introMode) trackC0('chapter0_scene', { scene: chapitre0State.index + 1 });
   document.getElementById('c0-scene-img').src = scene.img;
   document.getElementById('c0-answer-zone').style.display = 'none';
   document.getElementById('c0-choices').style.display = 'none';
@@ -11181,7 +11260,7 @@ function advanceChapitre0() {
 }
 
 function skipChapitre0() {
-  if (chapitre0State.introMode) { exitChapitre0Intro(); return; }
+  if (chapitre0State.introMode) { trackC0('chapter0_skip', { scene: chapitre0State.index + 1 }); exitChapitre0Intro(); return; }
   clearInterval(window._c0TypeInterval);
   chapitre0State.index = chapitre0State.scenes.length - 1;
   renderChapitre0Scene();
@@ -11191,7 +11270,7 @@ function skipChapitre0() {
 // liste des chapitres — ou, en mode intro (premier lancement, avant tout
 // compte), à la page d'authentification (cf. exitChapitre0Intro()).
 function backFromChapitre0() {
-  if (chapitre0State.introMode) { exitChapitre0Intro(); return; }
+  if (chapitre0State.introMode) { trackC0('chapter0_back', { scene: chapitre0State.index + 1 }); exitChapitre0Intro(); return; }
   clearInterval(window._c0TypeInterval);
   document.getElementById('app').classList.remove('chapter0-mode');
   goToScreen('flavia-story', null);
@@ -11205,9 +11284,45 @@ function exitChapitre0Intro() {
   chapitre0State.introMode = false;
   document.getElementById('app').classList.remove('chapter0-mode');
   document.getElementById('chapter-stamp-overlay')?.remove();
+  // Derrière la fenêtre de choix : la page d'inscription (au cas où).
   goToScreen('auth', null);
   showAuthTab('signup');
-  showToast('Crée ton compte pour rejoindre Flavia ! 🧭');
+  showChapitre0NextChoice();
+  setTimeout(warmTutorialImages, 6000);
+}
+
+// Mesure (Google Analytics) du parcours du chapitre 0 : notification vue,
+// scène atteinte, « Passer », tampon, choix final.
+function trackC0(name, params) {
+  try { if (typeof gtag === 'function') gtag('event', name, params || {}); } catch (e) {}
+}
+
+// Après le chapitre 0 : le joueur choisit entre jouer tout de suite (sans
+// compte) ou créer son compte — plus d'inscription imposée juste après le tampon.
+function showChapitre0NextChoice() {
+  if (document.getElementById('c0-next-overlay')) return;
+  const overlay = document.createElement('div');
+  overlay.id = 'c0-next-overlay';
+  overlay.className = 'c0-next-overlay';
+  overlay.innerHTML = `
+    <div class="c0-next-card" role="dialog" aria-modal="true" aria-labelledby="c0-next-title">
+      <div class="c0-next-title" id="c0-next-title">Prêt pour l'aventure ?</div>
+      <div class="c0-next-sub">Lance-toi tout de suite, ou crée ton compte pour garder tes badges et ta progression.</div>
+      <button class="btn-leather" onclick="c0NextChoice('play')">Jouer maintenant →</button>
+      <button class="c0-next-secondary" onclick="c0NextChoice('signup')">Créer mon compte</button>
+      <button class="c0-next-link" onclick="c0NextChoice('login')">J'ai déjà un compte</button>
+      <div class="c0-next-note">Sans compte : exploration libre, sans sauvegarde. Tu pourras t'inscrire plus tard.</div>
+    </div>`;
+  document.body.appendChild(overlay);
+  trackC0('chapter0_choice_shown');
+}
+
+function c0NextChoice(choice) {
+  document.getElementById('c0-next-overlay')?.remove();
+  trackC0('chapter0_choice', { choice });
+  if (choice === 'play') { enterGuestMode(); return; }
+  goToScreen('auth', null);
+  showAuthTab(choice === 'login' ? 'login' : 'signup');
 }
 
 // Fin de lecture d'un chapitre payant générique (mode "story") : marque le
@@ -11243,6 +11358,7 @@ async function finishStoryChapterRead() {
 // image uploadée qui remplace entièrement le rendu (flavia_chapters.stamp_icon
 // / stamp_text / stamp_image_url).
 function showChapterStamp(chapter) {
+  if (chapitre0State.introMode) trackC0('chapter0_stamp_seen');
   const stampImageUrl = chapter?.stamp_image_url || '';
   const stampIcon = chapter?.stamp_icon || iconImg('compass');
   const stampText = chapter?.stamp_text || 'Compagnon d\'Aventure';
