@@ -1263,83 +1263,93 @@
   .adv-card-desc  { font-size: 12px; color: #4A5A4A; line-height: 1.4; margin-bottom: 8px; }
   .adv-card-meta  { display: flex; gap: 12px; font-size: 11px; color: #6A7A6A; }
   .adv-card-empty { text-align: center; padding: 40px 20px; color: #4A5A4A; font-size: 14px; }
-
   /* ══════════════════════════════
      ÉCRAN TUTORIEL
   ══════════════════════════════ */
-  #screen-tutorial {
-    /* Même fond parchemin que le reste de l'app (accueil, profil, classement…)
-       au lieu d'un beige uni — et les couleurs de texte/accent réutilisent les
-       tokens globaux (--text-dark, --terra, --beige-dark…) au lieu de teintes
-       proches mais différentes, pour que ces nouveaux écrans soient vraiment
-       dans la même DA, pas juste une DA similaire. */
-    background: var(--beige-light) url('parchment-tile.webp') repeat;
-    color: var(--text-dark);
-    font-family:'Figtree',system-ui,sans-serif;
-    /* Plein écran total : plus de padding ni de flux vertical ici — l'image
-       de chaque slide occupe TOUT l'écran (y compris sous le header et sous
-       les dots/bouton), qui flottent par-dessus en position absolue. */
-    padding:0;
-    position:relative;
-    overflow:hidden;
+  /* Page unique déroulante "Comment jouer" (remplace l'ancien swiper de 6
+     images plein écran, 06/12) : même DA que le reste de l'app — header
+     standard + .page-title-row (pas de bandeau coloré séparé), fond
+     --beige-mid à motif topo, cartes --beige-light à liseré vert, CTA
+     terracotta flottant en bas. Icônes réelles de l'app (#ff-ic-*). */
+  #screen-tutorial { position: relative; background: var(--beige-light); }
+  .tuto-page {
+    flex: 1; overflow-y: auto;
+    background: var(--beige-mid) var(--topo-pattern) repeat; background-size: var(--topo-size, 100% auto);
+    padding: 16px 16px 110px;
   }
-  .tuto-top {
-    position:absolute; z-index:3; top:0; left:0; right:0;
-    display:flex; justify-content:space-between; align-items:center; height:32px;
-    padding:calc(env(safe-area-inset-top) + 20px) 28px 0;
+  .tuto-intro { font-size: 13.5px; color: var(--text-mid); line-height: 1.55; margin: 0 0 20px; }
+  .tuto-section-title {
+    font-size: 15px; font-weight: 800; color: var(--text-dark); font-family: 'Roboto Slab', Georgia, serif;
+    margin: 0 0 10px;
   }
-  .tuto-brand { font-size:13px; font-weight:700; letter-spacing:.08em; color:var(--green-dark); text-shadow:0 1px 3px rgba(255,255,255,.6); }
-  .tuto-skip { background:none; border:0; font:inherit; font-size:15px; color:var(--text-mid); padding:8px 0 8px 16px; cursor:pointer; text-shadow:0 1px 3px rgba(255,255,255,.6); }
-  .tuto-skip.hidden { visibility:hidden; }
-  .tuto-slides-wrap { position:absolute; inset:0; touch-action:pan-y; }
-  .tuto-slide {
-    position:absolute; inset:0;
-    opacity:0; pointer-events:none; transition:opacity .35s ease;
+  .tuto-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 24px; }
+  .tuto-cat-card {
+    background: var(--beige-light); border: 1px solid var(--beige-dark); border-left: 3px solid var(--c, var(--green-mid));
+    border-radius: var(--radius-md); padding: 12px 10px;
   }
-  .tuto-slide.active { opacity:1; pointer-events:auto; }
-  /* Illustration plein écran, bord à bord, y compris sous le header et le
-     pied de page (voulu par Firmin) : chaque visuel embarque désormais
-     lui-même le titre et le texte — seuls Passer/Suivant et les pastilles
-     restent du vrai HTML/CSS dynamique, jamais incrustés dans l'image.
-     Les 6 images n'ont pas toutes le même ratio portrait (certaines jusqu'à
-     0.75, bien plus "carrées" qu'un écran de téléphone ~0.45-0.56) et leur
-     titre va jusqu'au bord — un simple object-fit:cover les aurait rognées
-     et coupé le texte sur les téléphones étroits. Double couche à la place :
-     un calque de fond flouté/assombri en cover (comble tout l'écran sans
-     jamais montrer de bord dur) derrière un calque au premier plan en
-     contain (l'image complète, texte inclus, toujours visible en entier). */
-  .tuto-medal { position:absolute; inset:0; overflow:hidden; background:#1A2A1A; }
-  .tuto-medal-bg {
-    position:absolute; inset:0; width:100%; height:100%;
-    object-fit:cover; object-position:center; display:block;
-    filter:blur(30px) brightness(0.55) saturate(1.1);
-    transform:scale(1.2); /* pousse les bords flous du blur hors du cadre visible */
+  .tuto-cat-ic {
+    width: 34px; height: 34px; border-radius: 50%; background: var(--c, var(--green-mid)); color: #fff;
+    display: flex; align-items: center; justify-content: center; margin-bottom: 8px;
   }
-  .tuto-medal-fg {
-    position:absolute; inset:0; width:100%; height:100%;
-    object-fit:contain; object-position:center; display:block;
+  .tuto-cat-ic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .tuto-cat-name { font-size: 12.5px; font-weight: 700; color: var(--text-dark); margin-bottom: 3px; }
+  .tuto-cat-desc { font-size: 11px; color: var(--text-mid); line-height: 1.4; }
+
+  .tuto-steps { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+  .tuto-step {
+    display: flex; align-items: center; gap: 12px; background: var(--beige-light);
+    border: 1px solid var(--beige-dark); border-radius: var(--radius-md); padding: 10px 14px;
   }
-  /* Titre/texte toujours présents dans le DOM pour les lecteurs d'écran et
-     le SEO, mais masqués visuellement puisque l'image les affiche déjà. */
-  .tuto-text {
-    position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden;
-    clip:rect(0,0,0,0); white-space:nowrap; border:0;
+  .tuto-step-ic {
+    flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; background: var(--green-dark); color: #fff;
+    display: flex; align-items: center; justify-content: center;
   }
-  .tuto-bottom {
-    position:absolute; z-index:3; bottom:0; left:0; right:0;
-    display:flex; flex-direction:column; align-items:center; gap:22px;
-    padding:28px 28px calc(env(safe-area-inset-bottom) + 28px);
+  .tuto-step-ic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .tuto-step-txt { font-size: 12.5px; color: var(--text-dark); line-height: 1.4; }
+  .tuto-step-txt b { font-family: 'Roboto Slab', Georgia, serif; }
+
+  .tuto-card {
+    background: var(--beige-light); border: 1px solid var(--beige-dark); border-left: 4px solid var(--green-mid);
+    border-radius: var(--radius-lg); padding: 16px; margin-bottom: 20px;
   }
-  .tuto-dots { display:flex; gap:8px; }
-  .tuto-dot { width:8px; height:8px; border-radius:999px; background:var(--beige-dark); border:0; padding:0; transition:width .25s, background .25s; cursor:pointer; }
-  .tuto-dot.active { width:24px; background:var(--terra); }
-  .tuto-next {
-    width:100%; height:56px; border:0; border-radius:999px; background:var(--terra); color:#fff;
-    font:inherit; font-size:17px; font-weight:700; cursor:pointer;
+  .tuto-card p { font-size: 12.5px; color: var(--text-mid); line-height: 1.5; margin: 0 0 10px; }
+  .tuto-badges-row { display: flex; gap: 14px; margin-bottom: 12px; }
+  .tuto-badge-shape { flex: 1; text-align: center; }
+  .tuto-badge-shape .tuto-shape-ic {
+    width: 44px; height: 44px; margin: 0 auto 6px; display: flex; align-items: center; justify-content: center;
+    background: var(--green-dark); color: #fff;
+  }
+  .tuto-badge-shape .tuto-shape-ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .tuto-shape-hex { clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%); border-radius: 0; }
+  .tuto-shape-round { border-radius: 50%; }
+  .tuto-shape-oct { clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%); border-radius: 0; background: #14301F !important; }
+  .tuto-badge-shape span { display: block; font-size: 10.5px; font-weight: 700; color: var(--text-dark); }
+  .tuto-levels { display: flex; gap: 4px; }
+  .tuto-level-pill {
+    flex: 1; text-align: center; font-size: 9.5px; font-weight: 700; color: var(--text-mid);
+    background: var(--beige-mid); border-radius: 999px; padding: 5px 2px;
+  }
+
+  .tuto-ranks { display: flex; flex-direction: column; gap: 5px; }
+  .tuto-rank-row {
+    display: flex; justify-content: space-between; font-size: 12px; color: var(--text-dark);
+    padding: 5px 2px; border-bottom: 1px dashed var(--beige-dark);
+  }
+  .tuto-rank-row:last-child { border-bottom: 0; }
+  .tuto-rank-row span:last-child { color: var(--text-mid); font-weight: 600; }
+  .tuto-ranking-tabs { font-size: 11.5px; color: var(--text-mid); margin-top: 10px; }
+
+  .tuto-cta-wrap {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+    padding: 14px 16px calc(env(safe-area-inset-bottom) + 14px);
+    background: linear-gradient(to top, var(--beige-mid) 60%, transparent);
+  }
+  .tuto-cta {
+    width: 100%; height: 54px; border: 0; border-radius: 999px; background: var(--terra); color: #fff;
+    font: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
     box-shadow: 0 4px 14px rgba(58,32,10,0.25);
   }
-  .tuto-next:active { background:var(--terra-dark); }
-  .tuto-next:focus-visible, .tuto-skip:focus-visible, .tuto-dot:focus-visible { outline:2px solid var(--terra); outline-offset:2px; }
+  .tuto-cta:active { background: var(--terra-dark); }
 
   /* GPS ALERT */
   @keyframes pulse-gps { 0%,100%{opacity:1} 50%{opacity:0.7} }
@@ -2551,69 +2561,101 @@
        ÉCRAN TUTORIEL
   ═══════════════════════════════════ -->
   <div id="screen-tutorial" class="screen">
-    <div class="tuto-top">
-      <span class="tuto-brand">RÉCITS D'AVENTURES</span>
-      <button class="tuto-skip" id="tuto-skip" onclick="skipTutorial()">Passer</button>
+    <div class="tuto-page">
+      <div class="page-title-row">
+        <button onclick="skipTutorial()">← Retour</button>
+        <span>Comment jouer</span>
+      </div>
+
+      <p class="tuto-intro">Flavia Flint t'emmène à la découverte de ta ville à travers plusieurs types d'aventures. Chacune se joue avec une boussole et des énigmes sur le terrain — résous-les pour gagner des badges, des points et grimper au classement des explorateurs.</p>
+
+      <div class="tuto-section-title">Les types d'aventures</div>
+      <div class="tuto-cats">
+        <div class="tuto-cat-card" style="--c:#6F6B14">
+          <div class="tuto-cat-ic" style="--c:#6F6B14"><svg><use href="#ff-ic-loupe"/></svg></div>
+          <div class="tuto-cat-name">Échos du Patrimoine</div>
+          <div class="tuto-cat-desc">Des lieux à découvrir en te baladant, sans énigme — juste une photo et une ligne d'histoire.</div>
+        </div>
+        <div class="tuto-cat-card" style="--c:#8B2332">
+          <div class="tuto-cat-ic" style="--c:#8B2332"><svg><use href="#ff-ic-coffre"/></svg></div>
+          <div class="tuto-cat-name">Coffres cachés</div>
+          <div class="tuto-cat-desc">Suis les indices jusqu'au souvenir que Flavia a caché sur le terrain.</div>
+        </div>
+        <div class="tuto-cat-card" style="--c:#3F7D3A">
+          <div class="tuto-cat-ic" style="--c:#3F7D3A"><svg><use href="#ff-ic-plante"/></svg></div>
+          <div class="tuto-cat-name">Les Enquêtes de Flavia</div>
+          <div class="tuto-cat-desc">Une légende, un lieu qui intrigue : elle mène l'enquête avant la grande chasse.</div>
+        </div>
+        <div class="tuto-cat-card" style="--c:#C2700A">
+          <div class="tuto-cat-ic" style="--c:#C2700A"><svg><use href="#ff-ic-boussole"/></svg></div>
+          <div class="tuto-cat-name">Les Chasses de Flavia</div>
+          <div class="tuto-cat-desc">Une aventure guidée en plusieurs étapes, avec énigmes et récit complet.</div>
+        </div>
+      </div>
+
+      <div class="tuto-section-title">Le déroulé d'une aventure</div>
+      <div class="tuto-steps">
+        <div class="tuto-step">
+          <div class="tuto-step-ic"><svg><use href="#ff-ic-boussole"/></svg></div>
+          <div class="tuto-step-txt"><b>Suis la boussole</b> jusqu'au lieu de l'étape.</div>
+        </div>
+        <div class="tuto-step">
+          <div class="tuto-step-ic"><svg><use href="#ff-ic-loupe"/></svg></div>
+          <div class="tuto-step-txt"><b>Observe et résous l'énigme</b> — des indices peuvent t'aider si tu bloques.</div>
+        </div>
+        <div class="tuto-step">
+          <div class="tuto-step-ic"><svg><use href="#ff-ic-check"/></svg></div>
+          <div class="tuto-step-txt"><b>Valide ta découverte</b> pour gagner boussoles et points d'XP.</div>
+        </div>
+      </div>
+
+      <div class="tuto-card">
+        <div class="tuto-section-title" style="margin-bottom:4px;">Badges et points</div>
+        <p>Chaque aventure ou collection menée à bien te rapporte un badge à collectionner et des points d'XP. La forme du badge indique sa famille :</p>
+        <div class="tuto-badges-row">
+          <div class="tuto-badge-shape">
+            <div class="tuto-shape-ic tuto-shape-hex"><svg><use href="#ff-ic-coffre"/></svg></div>
+            <span>Coffres cachés</span>
+          </div>
+          <div class="tuto-badge-shape">
+            <div class="tuto-shape-ic tuto-shape-round"><svg><use href="#ff-ic-boussole"/></svg></div>
+            <span>Scénarios</span>
+          </div>
+          <div class="tuto-badge-shape">
+            <div class="tuto-shape-ic tuto-shape-oct"><svg><use href="#ff-ic-chapeau"/></svg></div>
+            <span>Histoire de Flavia</span>
+          </div>
+        </div>
+        <p style="margin-bottom:6px;">Collectionne les badges d'une même famille pour monter de niveau :</p>
+        <div class="tuto-levels">
+          <div class="tuto-level-pill">Éclaireur</div>
+          <div class="tuto-level-pill">Pisteur</div>
+          <div class="tuto-level-pill">Explorateur</div>
+          <div class="tuto-level-pill">Aventurier</div>
+          <div class="tuto-level-pill">Légende</div>
+        </div>
+      </div>
+
+      <div class="tuto-card">
+        <div class="tuto-section-title" style="margin-bottom:4px;">Le classement</div>
+        <p>Tes points d'XP te font monter de rang, du simple Apprenti Explorateur jusqu'à Héros de l'Histoire :</p>
+        <div class="tuto-ranks">
+          <div class="tuto-rank-row"><span>Apprenti Explorateur</span><span>0 XP</span></div>
+          <div class="tuto-rank-row"><span>Découvreur</span><span>100 XP</span></div>
+          <div class="tuto-rank-row"><span>Aventurier</span><span>300 XP</span></div>
+          <div class="tuto-rank-row"><span>Chasseur de Trésors</span><span>600 XP</span></div>
+          <div class="tuto-rank-row"><span>Gardien des Secrets</span><span>1000 XP</span></div>
+          <div class="tuto-rank-row"><span>Maître Explorateur</span><span>1500 XP</span></div>
+          <div class="tuto-rank-row"><span>Héros de l'Histoire</span><span>2500 XP</span></div>
+        </div>
+        <div class="tuto-ranking-tabs">Le classement se consulte en trois vues : Général, Amis et Par scénario.</div>
+      </div>
     </div>
 
-    <div class="tuto-slides-wrap" id="tuto-slides">
-      <div class="tuto-slide active">
-        <div class="tuto-medal">
-          <img class="tuto-medal-bg" src="tuto-1-bienvenue.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
-          <img class="tuto-medal-fg" src="tuto-1-bienvenue.webp" alt="" loading="lazy" decoding="async">
-        </div>
-        <div class="tuto-text"><h2>Bienvenue dans les aventures de Flavia Flint</h2><p>Choisis un parcours et lance l'aventure. Flavia t'accompagne du début à la fin.</p></div>
-      </div>
-      <div class="tuto-slide">
-        <div class="tuto-medal">
-          <img class="tuto-medal-bg" src="tuto-2-boussole.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
-          <img class="tuto-medal-fg" src="tuto-2-boussole.webp" alt="" loading="lazy" decoding="async">
-        </div>
-        <div class="tuto-text"><h2>Suis la boussole</h2><p>Flavia te présente ta mission, puis te guide d'étape en étape à travers le village.</p></div>
-      </div>
-      <div class="tuto-slide">
-        <div class="tuto-medal">
-          <img class="tuto-medal-bg" src="tuto-3-enigmes.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
-          <img class="tuto-medal-fg" src="tuto-3-enigmes.webp" alt="" loading="lazy" decoding="async">
-        </div>
-        <div class="tuto-text"><h2>Résous les énigmes</h2><p>Observe bien autour de toi : la réponse se cache sur place. Bloqué ? Des indices peuvent t'aider.</p></div>
-      </div>
-      <div class="tuto-slide">
-        <div class="tuto-medal">
-          <img class="tuto-medal-bg" src="tuto-4-badges.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
-          <img class="tuto-medal-fg" src="tuto-4-badges.webp" alt="" loading="lazy" decoding="async">
-        </div>
-        <div class="tuto-text"><h2>Gagne des badges et des points</h2><p>Chaque aventure terminée te rapporte un badge à collectionner et des points.</p></div>
-      </div>
-      <div class="tuto-slide">
-        <div class="tuto-medal">
-          <img class="tuto-medal-bg" src="tuto-5-classement.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
-          <img class="tuto-medal-fg" src="tuto-5-classement.webp" alt="" loading="lazy" decoding="async">
-        </div>
-        <div class="tuto-text"><h2>Grimpe au classement</h2><p>Tes points te font monter dans le classement des explorateurs.</p></div>
-      </div>
-      <div class="tuto-slide">
-        <div class="tuto-medal">
-          <img class="tuto-medal-bg" src="tuto-6-tresor.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
-          <img class="tuto-medal-fg" src="tuto-6-tresor.webp" alt="" loading="lazy" decoding="async">
-        </div>
-        <div class="tuto-text"><h2>La chasse au trésor ultime</h2><p>Les mieux classés accèdent à la grande chasse au trésor annuelle, avec de nombreux lots à gagner.</p></div>
-      </div>
-    </div>
-
-    <div class="tuto-bottom">
-      <div class="tuto-dots" id="tuto-dots">
-        <button class="tuto-dot active" onclick="showTutoSlide(0)" aria-label="Écran 1"></button>
-        <button class="tuto-dot" onclick="showTutoSlide(1)" aria-label="Écran 2"></button>
-        <button class="tuto-dot" onclick="showTutoSlide(2)" aria-label="Écran 3"></button>
-        <button class="tuto-dot" onclick="showTutoSlide(3)" aria-label="Écran 4"></button>
-        <button class="tuto-dot" onclick="showTutoSlide(4)" aria-label="Écran 5"></button>
-        <button class="tuto-dot" onclick="showTutoSlide(5)" aria-label="Écran 6"></button>
-      </div>
-      <button class="tuto-next" id="tuto-next" onclick="nextTutoSlide()">Suivant</button>
+    <div class="tuto-cta-wrap">
+      <button class="tuto-cta" onclick="skipTutorial()">Commencer une aventure</button>
     </div>
   </div>
-
   <!-- ═══════════════════════════════════
        ÉCRAN CARTE
   ═══════════════════════════════════ -->
@@ -4401,43 +4443,12 @@ async function loadCacheRadiusSettings() {
 // ══════════════════════════════════════════
 // TUTORIEL
 // ══════════════════════════════════════════
-let tutoSlide = 0;
-const TUTO_N = 6;
 
 function startTutorial() {
-  tutoSlide = 0;
   goToScreen('tutorial', null);
   document.getElementById('app')?.classList.add('tutorial-mode');
-  showTutoSlide(0);
+  document.querySelector('#screen-tutorial .tuto-page')?.scrollTo(0, 0);
 }
-
-function showTutoSlide(idx) {
-  tutoSlide = Math.max(0, Math.min(TUTO_N - 1, idx));
-  document.querySelectorAll('.tuto-slide').forEach((s, i) => s.classList.toggle('active', i === tutoSlide));
-  document.querySelectorAll('.tuto-dot').forEach((d, i) => d.classList.toggle('active', i === tutoSlide));
-  const last = tutoSlide === TUTO_N - 1;
-  document.getElementById('tuto-next').textContent = last ? 'Choisir mon parcours' : 'Suivant';
-  document.getElementById('tuto-skip').classList.toggle('hidden', last);
-}
-
-function nextTutoSlide() {
-  if (tutoSlide < TUTO_N - 1) showTutoSlide(tutoSlide + 1);
-  else skipTutorial();
-}
-
-// Balayage gauche / droite
-(function () {
-  const wrap = document.getElementById('tuto-slides');
-  if (!wrap) return;
-  let x0 = null;
-  wrap.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
-  wrap.addEventListener('touchend', e => {
-    if (x0 === null) return;
-    const dx = e.changedTouches[0].clientX - x0;
-    if (Math.abs(dx) > 50) showTutoSlide(tutoSlide + (dx < 0 ? 1 : -1));
-    x0 = null;
-  });
-})();
 
 function skipTutorial() {
   document.getElementById('app')?.classList.remove('tutorial-mode');
@@ -6223,28 +6234,8 @@ function preloadImages(urls) {
   });
 }
 
-// Les 6 images du tutoriel (~1 Mo) ne sont plus chargées à l'ouverture de
-// l'app (loading="lazy" dans le HTML) : elles passaient avant le chapitre 0.
-// On les réchauffe en arrière-plan une fois le chapitre 0 terminé (ou après
-// 12 s si le joueur n'est pas dedans) pour que le tutoriel reste instantané.
-let _tutoWarmed = false;
-function warmTutorialImages() {
-  if (_tutoWarmed) return;
-  // Économie de données : pas de préchargement en arrière-plan en mode
-  // « économiseur de données » ni en connexion lente (le chargement différé
-  // du HTML prend alors le relais au moment où le tutoriel s'ouvre).
-  const conn = navigator.connection;
-  if (conn && (conn.saveData || /(^|-)[23]g$/.test(conn.effectiveType || ''))) return;
-  _tutoWarmed = true;
-  preloadImages([...document.querySelectorAll('img.tuto-medal-fg')].map(i => i.getAttribute('src')));
-}
-window.addEventListener('load', () => {
-  const tick = () => {
-    if (document.getElementById('app')?.classList.contains('chapter0-mode')) { setTimeout(tick, 4000); return; }
-    warmTutorialImages();
-  };
-  setTimeout(tick, 12000);
-});
+// (Préchargement des images du tutoriel retiré le 06/12 : la nouvelle page
+// "Comment jouer" est en HTML/CSS, plus d'images lourdes à réchauffer.)
 
 function typewriterAdvNb(text, { hasInteraction = false, onRevealed = null, onAdvance = null } = {}) {
   const el = document.getElementById('adv-nb-text');
@@ -10944,7 +10935,7 @@ function goToScreen(name, btn) {
   // Masquer le header standard sur home, tutorial et flavia-story (ils ont leur
   // propre header inline / hero avec contrôles incrustés, ou n'en ont pas besoin)
   const appHeader = document.querySelector('.app-header');
-  if (appHeader) appHeader.style.display = (name === 'home' || name === 'tutorial' || name === 'flavia-story') ? 'none' : '';
+  if (appHeader) appHeader.style.display = (name === 'home' || name === 'flavia-story') ? 'none' : '';
 
   if (name === 'map') {
     setTimeout(() => {
@@ -11384,7 +11375,6 @@ function exitChapitre0Intro() {
   goToScreen('auth', null);
   showAuthTab('signup');
   showChapitre0NextChoice();
-  setTimeout(warmTutorialImages, 6000);
 }
 
 // Mesure (Google Analytics) du parcours du chapitre 0 : notification vue,
