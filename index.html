@@ -55,6 +55,7 @@
      Flavia), feuilletables à tout moment pendant l'aventure sans perdre sa
      place. Autonome (styles injectés en JS, pas de fichier CSS séparé). -->
 <script defer src="flavia-carnet.js"></script>
+<script defer src="musee-preinscription.js"></script>
 <!-- PWA -->
 <link rel="manifest" href="/manifest.json"/>
 <meta name="theme-color" content="#2D4A2D"/>
@@ -1194,6 +1195,19 @@
     width: 100%; height: 220px;
     background: var(--green-dark) var(--topo-pattern-green) repeat; background-size: var(--topo-size, 100% auto);
   }
+  /* Fondu + spinner le temps du chargement de la couverture (06/12, retour
+     Firmin : la fiche aventure était le vrai point lent — la miniature
+     (cover_thumb_url) est maintenant affichée en priorité, cf. JS ; ceci
+     couvre le temps de chargement restant au lieu d'un bloc vide/figé). */
+  #fa-hero-img { position: absolute; top: 0; left: 0; opacity: 0; transition: opacity .25s ease; }
+  #fa-hero-img.loaded { opacity: 1; }
+  .fa-hero-spinner {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); z-index: 2;
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 3px solid rgba(255,255,255,0.3); border-top-color: var(--terra, #C4622D);
+    animation: spin 0.8s linear infinite; pointer-events: none;
+  }
+  #fa-hero-img.loaded ~ .fa-hero-spinner { display: none; }
   .fa-back-btn {
     position: absolute; top: 12px; left: 12px; z-index: 5; width: 36px; height: 36px;
     border-radius: 50%; background: rgba(0,0,0,0.4); border: none; color: #fff;
@@ -1753,10 +1767,23 @@
      chaque boîte grandir jusqu'à la hauteur réelle de son contenu. */
   #mode-story, #mode-compass, #mode-enigme { flex: 1 0 auto; flex-direction: column; }
   .adv-nb-image-wrap { background: #12241A; overflow: hidden; position: relative; margin: 0; padding: 0; }
-  .adv-nb-image { width: 100%; height: 45vh; object-fit: cover; object-position: center; display: block; }
+  /* Fondu + spinner tant que l'image d'étape n'est pas chargée (06/12) : évite
+     le bloc vide/sombre quelques secondes au lancement sur un réseau faible
+     (le préchargement en tâche de fond — prefetchAdventureImages/preloadImages
+     — couvre la plupart des cas, ceci couvre le reste, sans bloquer le jeu
+     comme le fait un écran de téléchargement classique). */
+  .adv-nb-image { width: 100%; height: 45vh; object-fit: cover; object-position: center; display: block; opacity: 0; transition: opacity .25s ease; }
+  .adv-nb-image.loaded { opacity: 1; }
   .adv-nb-image.hotspot-img { height: 55vh; object-fit: contain; position: relative; background: transparent; cursor: pointer; }
   /* Copie floutée de l'image derrière la version entière : remplit les côtés (hotspot). */
   .adv-nb-image-blur { position: absolute; inset: 0; background-size: cover; background-position: center; filter: blur(18px) brightness(0.65); transform: scale(1.15); pointer-events: none; }
+  .adv-nb-img-spinner {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); z-index: 2;
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 3px solid rgba(255,255,255,0.25); border-top-color: var(--terra, #C4622D);
+    animation: spin 0.8s linear infinite; pointer-events: none;
+  }
+  .adv-nb-image.loaded ~ .adv-nb-img-spinner { display: none; }
   .adv-nb-qrscan-wrap { display: flex; align-items: center; justify-content: center; }
   .adv-nb-qrscan-video { width: 100%; height: 45vh; object-fit: cover; background: #000; display: block; }
   .adv-nb-qrscan-hint { position: absolute; bottom: 10px; left: 0; right: 0; text-align: center; color: #fff; font-size: 13px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,0.6); pointer-events: none; }
@@ -3096,6 +3123,7 @@
   <div id="screen-adventure-detail" class="screen">
     <div class="fa-hero" id="fa-hero-wrap">
       <img id="fa-hero-img" src="" alt="" style="display:none;width:100%;height:220px;object-fit:cover;"/>
+      <div class="fa-hero-spinner" id="fa-hero-spinner"></div>
       <div id="fa-hero-fallback" class="fa-hero-fallback"></div>
       <button class="fa-back-btn" onclick="backFromAdventureDetail()">←</button>
       <div class="fa-cat-badge" id="fa-cat-badge"></div>
@@ -3375,6 +3403,7 @@ window.addEventListener('online', syncOfflineOutbox);
 // réel préalable.
 let _introChapterPending = null;
 async function checkExistingSession() {
+  if (window.MuseePre) MuseePre.handleEntry(); // lien d'affiche ?musee : saute connexion + chapitre 0, ouvre le scénario
   const token = localStorage.getItem('ff_access_token');
   const user  = localStorage.getItem('ff_user');
 
@@ -4949,9 +4978,18 @@ function _renderAdventureDetail(adv, origin) {
 
   const heroImg = document.getElementById('fa-hero-img');
   const heroFallback = document.getElementById('fa-hero-fallback');
-  const coverUrl = adv.cover_image_url || adv.cover_thumb_url || '';
-  if (coverUrl) { heroImg.src = coverUrl; heroImg.style.display = 'block'; heroFallback.style.display = 'none'; }
-  else { heroImg.style.display = 'none'; heroImg.src = ''; heroFallback.style.display = 'block'; }
+  // Miniature en priorité, comme pour les images d'étape (06/12) : ce visuel
+  // n'est jamais zoomable ici, la pleine résolution n'apportait donc rien et
+  // c'est elle qui rendait la fiche lente à l'affichage sur réseau faible.
+  const coverUrl = adv.cover_thumb_url || adv.cover_image_url || '';
+  heroImg.classList.remove('loaded');
+  heroImg.onload = () => heroImg.classList.add('loaded');
+  heroImg.onerror = () => heroImg.classList.add('loaded');
+  // Le fond (vert à motif, ou l'ancien fallback "pas d'image") reste visible
+  // en toile de fond tant que la miniature n'a pas fini de charger/fondu.
+  heroFallback.style.display = 'block';
+  if (coverUrl) { heroImg.src = coverUrl; heroImg.style.display = 'block'; }
+  else { heroImg.style.display = 'none'; heroImg.src = ''; }
 
   const catInfo = ADV_CATEGORY_LABELS[adv.content_type] || null;
   const catBadge = document.getElementById('fa-cat-badge');
@@ -6215,7 +6253,10 @@ function advNbImageHtml(url, opts) {
   const imgTap = hotspot ? `onclick="handleHotspotImageTap(event)"` : `onclick="openImageLightbox('${safeUrl}')"`;
   const zoomBtn = `<button type="button" class="adv-nb-zoom-btn" onclick="event.stopPropagation();openImageLightbox('${safeUrl}'${hotspot ? ',{hotspot:true}' : ''});" aria-label="Agrandir l'image">🔍</button>`;
   const blurBg = hotspot ? `<div class="adv-nb-image-blur" style="background-image:url('${displaySrc.replace(/'/g, '%27').replace(/"/g, '%22')}')"></div>` : '';
-  return `<div class="adv-nb-image-wrap">${blurBg}<img class="adv-nb-image${hotspot ? ' hotspot-img' : ''}" src="${displaySrc}" alt="" ${imgTap}/>${zoomBtn}</div>`;
+  // Fondu + spinner tant que l'image n'est pas chargée (cf. .adv-nb-img-spinner) :
+  // onload/onerror ajoutent .loaded dans tous les cas (y compris une image déjà
+  // en cache grâce au préchargement — la transition est alors instantanée).
+  return `<div class="adv-nb-image-wrap">${blurBg}<img class="adv-nb-image${hotspot ? ' hotspot-img' : ''}" src="${displaySrc}" alt="" ${imgTap} onload="this.classList.add('loaded')" onerror="this.classList.add('loaded')"/><div class="adv-nb-img-spinner"></div>${zoomBtn}</div>`;
 }
 
 // Précharge en arrière-plan une liste d'images (déduplique, ignore les URLs
