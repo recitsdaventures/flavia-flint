@@ -229,6 +229,7 @@
 
     localStorage.setItem(storeKey(), JSON.stringify({ team: team, at: Date.now() }));
     localStorage.setItem('ff_team_name', team);
+    localStorage.setItem('ff_prereg_email', email);
     if (cfg.autoUnlock && typeof unlockAdv === 'function') unlockAdv(adv.id);
     var ov = document.getElementById('mp-overlay');
     if (ov) ov.remove();

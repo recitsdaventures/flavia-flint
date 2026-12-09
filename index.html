@@ -56,6 +56,7 @@
      place. Autonome (styles injectés en JS, pas de fichier CSS séparé). -->
 <script defer src="flavia-carnet.js"></script>
 <script defer src="musee-preinscription.js"></script>
+<script defer src="fin-compte.js"></script>
 <!-- PWA -->
 <link rel="manifest" href="/manifest.json"/>
 <meta name="theme-color" content="#2D4A2D"/>
@@ -3693,6 +3694,8 @@ async function loadCurrentPlayer(user) {
   if (greetEl)  greetEl.textContent  = `Bonjour, ${currentPlayer.pseudo} !`;
   if (avatarEl) avatarEl.innerHTML = avatarImgTag(currentPlayer.avatar_emoji);
   updateCompassBalanceDisplay(currentPlayer.compass_balance || 0);
+  // Résultat d'un scénario joué en invité, en attente d'un compte (fin-compte.js)
+  if (window.FinCompte) FinCompte.applyPending();
 }
 
 function showAuthTab(tab) {
@@ -7322,6 +7325,19 @@ async function renderRewardMode() {
   const stepsTotal = currentAdv?.steps?.length || 0;
   const attempts = window._adventureAttempts || 0;
 
+  // Invité : on met le résultat de côté pour l'enregistrer quand le compte sera terminé (fin-compte.js)
+  if (isLast && isGuest() && window.FinCompte) {
+    FinCompte.record({
+      adventure_id: currentAdv?.id,
+      title: currentAdv?.badge_name || currentAdv?.title || '',
+      badge: badgeImg,
+      content_type: currentAdv?.content_type || '',
+      duration: Math.floor((Date.now() - (window._adventureStartTime || Date.now())) / 1000),
+      attempts: attempts,
+      xp: earnedXp
+    });
+  }
+
   document.getElementById('mode-reward').innerHTML = `
     <div class="reward-v2">
       <div class="reward-v2-top">
@@ -7378,7 +7394,7 @@ async function renderRewardMode() {
           <label for="rv2-comment">Un commentaire ? <span>(facultatif)</span></label>
           <textarea id="rv2-comment" rows="3" placeholder="Ce que tu as aimé, une énigme trop dure, une idée…"></textarea>
         </div>
-        ${isGuest() ? `
+        ${isGuest() && !window.FinCompte ? `
         <div class="guest-banner">
           <div class="guest-banner-text">💾 <strong>Sauvegarde tes points !</strong><br>Crée un compte pour rejoindre le classement et garder ta progression.</div>
           <button class="guest-banner-btn" onclick="leaveGuestMode()">Créer mon compte →</button>
@@ -10743,6 +10759,8 @@ async function submitSatisfaction() {
   } catch (e) {
     console.error('Erreur envoi questionnaire satisfaction:', e);
   }
+  // Invité : pop-up « termine ton compte pour garder ton badge » (fin-compte.js)
+  if (window.FinCompte && FinCompte.maybePrompt()) return;
   goBack();
 }
 
