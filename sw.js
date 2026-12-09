@@ -1,4 +1,4 @@
-const CACHE_NAME = 'flavia-flint-v17';
+const CACHE_NAME = 'flavia-flint-v18';
 
 // App shell + arrière-plans/parchemins vus dès le splash, l'inscription et
 // l'accueil — précachés à l'installation du service worker pour qu'ils
@@ -83,6 +83,9 @@ self.addEventListener('fetch', event => {
   // toujours en direct vers le réseau. Seules les images du bucket public
   // (aventures-images) passent par le cache ci-dessous.
   if (isSupabase && !isSupabaseImage) return;
+
+  // Liste officielle des communes (pop-up de fin de scénario) : jamais mise en cache
+  if (url.hostname === 'geo.api.gouv.fr') return;
 
   // Images/icônes/polices statiques + images de scénarios Supabase Storage
   // — cache-first avec mise à jour silencieuse en arrière-plan

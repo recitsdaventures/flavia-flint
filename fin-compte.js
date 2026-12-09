@@ -24,6 +24,8 @@
   var KEY = 'ff_pending_completion';
   var MAX_AGE = 30 * 24 * 3600 * 1000; // 30 jours
   var applying = false;
+  var profile = { team_size: null, age_range: null, city: null };
+  var AGES = [['moins-12', 'Moins de 12 ans'], ['12-17', '12 à 17 ans'], ['18-34', '18 à 34 ans'], ['35-54', '35 à 54 ans'], ['55+', '55 ans et plus']];
 
   var CSS = '\
 .fc-overlay{position:fixed;inset:0;z-index:19600;display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto;background:rgba(20,36,26,.66);-webkit-tap-highlight-color:transparent}\
@@ -51,6 +53,26 @@
 .fc-later{display:block;width:100%;margin-top:6px;padding:12px;border:none;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--text-mid,#4A5A4A);text-decoration:underline;cursor:pointer}\
 .fc-done{text-align:center}\
 .fc-done p{margin:0 0 14px;font-size:14.5px;line-height:1.5;color:var(--text-dark,#1A2A1A)}\
+\
+.fc-recap{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:11px 14px;border-radius:12px;background:#FBF7EC;border:1.5px solid rgba(45,74,45,.22)}\
+.fc-recap-txt{flex:1;min-width:0;font-size:14px;line-height:1.35;color:var(--text-dark,#1A2A1A)}\
+.fc-recap-txt strong{display:block;font-size:15px;overflow-wrap:anywhere}\
+.fc-recap-txt span{display:block;color:var(--text-mid,#4A5A4A);overflow-wrap:anywhere}\
+.fc-link{flex:none;border:none;background:none;padding:6px 2px;font:inherit;font-size:13px;font-weight:600;color:var(--terra,#C4622D);text-decoration:underline;cursor:pointer}\
+.fc-sep{height:1px;margin:4px 0 14px;background:rgba(45,74,45,.18)}\
+.fc-opt{font-weight:400;color:var(--text-mid,#4A5A4A)}\
+.fc-chips{display:flex;gap:7px}\
+.fc-chip{flex:1;padding:11px 0;border-radius:10px;border:1.5px solid rgba(45,74,45,.35);background:#FBF7EC;font:inherit;font-size:15px;font-weight:700;color:var(--text-mid,#4A5A4A);cursor:pointer}\
+.fc-chip.fc-on{border-color:var(--terra,#C4622D);background:#FFF3EA;color:var(--terra,#C4622D)}\
+select.fc-input{appearance:auto}\
+.fc-city{position:relative}\
+.fc-sug{position:absolute;left:0;right:0;top:100%;z-index:2;margin:4px 0 0;padding:4px 0;list-style:none;background:#fff;border:1.5px solid rgba(45,74,45,.35);border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,.18);max-height:210px;overflow-y:auto}\
+.fc-sug li{padding:11px 14px;font-size:15px;color:var(--text-dark,#1A2A1A);cursor:pointer}\
+.fc-sug li:active,.fc-sug li:hover{background:#F5EDD8}\
+.fc-sug li small{color:var(--text-mid,#4A5A4A)}\
+.fc-city-ok{display:none;align-items:center;gap:8px;padding:11px 14px;border-radius:10px;background:#EAF3EA;border:1.5px solid rgba(45,74,45,.35);font-size:15px;font-weight:600;color:var(--green-dark,#2D4A2D)}\
+.fc-city-ok.fc-on{display:flex}\
+.fc-city-ok button{margin-left:auto}\
 @media (prefers-reduced-motion:reduce){.fc-card{animation:none}.fc-btn{transition:none}}';
 
   function esc(s) {
@@ -117,6 +139,7 @@
     injectCss();
     var team = localStorage.getItem('ff_team_name') || '';
     var mail = localStorage.getItem('ff_prereg_email') || '';
+    var known = team.length >= 2 && validEmail(mail); // équipe et e-mail déjà saisis à la préinscription
     var ov = document.createElement('div');
     ov.id = 'fc-overlay';
     ov.className = 'fc-overlay';
@@ -131,13 +154,33 @@
         '</div>' +
         '<div class="fc-body" id="fc-body">' +
           '<p class="fc-lead">Pour sauvegarder ton aventure et collectionner ton badge, il te reste à terminer la création de ton compte. C’est très rapide.</p>' +
-          '<label class="fc-field"><span class="fc-label">Pseudo</span>' +
-            '<input class="fc-input" id="fc-pseudo" type="text" maxlength="30" autocomplete="nickname" value="' + esc(team) + '"></label>' +
-          '<label class="fc-field"><span class="fc-label">Adresse e-mail</span>' +
-            '<input class="fc-input" id="fc-email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" value="' + esc(mail) + '"></label>' +
+          (known ? '<div class="fc-recap" id="fc-recap"><div class="fc-recap-txt"><strong>' + esc(team) + '</strong><span>' + esc(mail) + '</span></div><button type="button" class="fc-link" id="fc-edit">Modifier</button></div>' : '') +
+          '<div id="fc-ident"' + (known ? ' style="display:none"' : '') + '>' +
+            '<label class="fc-field"><span class="fc-label">Pseudo</span>' +
+              '<input class="fc-input" id="fc-pseudo" type="text" maxlength="30" autocomplete="nickname" value="' + esc(team) + '"></label>' +
+            '<label class="fc-field"><span class="fc-label">Adresse e-mail</span>' +
+              '<input class="fc-input" id="fc-email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" value="' + esc(mail) + '"></label>' +
+          '</div>' +
           '<label class="fc-field"><span class="fc-label">Mot de passe</span>' +
             '<input class="fc-input" id="fc-pass" type="password" autocomplete="new-password" minlength="6">' +
             '<span class="fc-hint">6 caractères minimum</span></label>' +
+          '<div class="fc-sep"></div>' +
+          '<div class="fc-field"><span class="fc-label">Combien de joueurs dans l’équipe ? <span class="fc-opt">(facultatif)</span></span>' +
+            '<div class="fc-chips" id="fc-size">' +
+              [1,2,3,4,5,6].map(function (n) { return '<button type="button" class="fc-chip" data-n="' + n + '">' + n + (n === 6 ? '+' : '') + '</button>'; }).join('') +
+            '</div></div>' +
+          '<label class="fc-field"><span class="fc-label">Âge du joueur principal <span class="fc-opt">(facultatif)</span></span>' +
+            '<select class="fc-input" id="fc-age"><option value="">Choisir…</option>' +
+              AGES.map(function (a) { return '<option value="' + a[0] + '">' + a[1] + '</option>'; }).join('') +
+            '</select></label>' +
+          '<div class="fc-field"><span class="fc-label">Ville où vous habitez <span class="fc-opt">(facultatif)</span></span>' +
+            '<div class="fc-city" id="fc-city-wrap">' +
+              '<input class="fc-input" id="fc-city" type="text" autocomplete="off" placeholder="Écris ta ville puis choisis-la">' +
+              '<ul class="fc-sug" id="fc-sug" hidden></ul>' +
+              '<div class="fc-city-ok" id="fc-city-ok"><span id="fc-city-name"></span><button type="button" class="fc-link" id="fc-city-clear">Changer</button></div>' +
+            '</div>' +
+            '<label class="fc-check" style="margin:8px 0 0"><input type="checkbox" id="fc-abroad"><span>J’habite hors de France</span></label>' +
+          '</div>' +
           '<label class="fc-check"><input type="checkbox" id="fc-parental"><span>Je suis le parent ou tuteur légal et j’autorise la création de ce compte pour mon enfant, conformément au RGPD</span></label>' +
           '<label class="fc-check"><input type="checkbox" id="fc-cgu"><span>J’accepte les <a href="cgu.html" target="_blank" rel="noopener">Conditions Générales d’Utilisation</a> et la <a href="confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a></span></label>' +
           '<div class="fc-error" id="fc-error" role="alert"></div>' +
@@ -149,7 +192,73 @@
     document.body.style.overflow = 'hidden';
     document.getElementById('fc-go').addEventListener('click', function () { submit(p); });
     document.getElementById('fc-later').addEventListener('click', leave);
+    var ed = document.getElementById('fc-edit');
+    if (ed) ed.addEventListener('click', function () {
+      document.getElementById('fc-recap').style.display = 'none';
+      document.getElementById('fc-ident').style.display = '';
+      document.getElementById('fc-pseudo').focus();
+    });
+    initProfileFields();
     ov.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') submit(p); });
+  }
+
+  // Taille d'équipe, âge, ville (liste officielle des communes, geo.api.gouv.fr)
+  function initProfileFields() {
+    profile = { team_size: null, age_range: null, city: null };
+    var chips = document.querySelectorAll('#fc-size .fc-chip');
+    Array.prototype.forEach.call(chips, function (c) {
+      c.addEventListener('click', function () {
+        var n = parseInt(c.getAttribute('data-n'), 10);
+        profile.team_size = (profile.team_size === n) ? null : n; // second clic = décocher
+        Array.prototype.forEach.call(chips, function (x) { x.classList.toggle('fc-on', parseInt(x.getAttribute('data-n'), 10) === profile.team_size); });
+      });
+    });
+    document.getElementById('fc-age').addEventListener('change', function (e) { profile.age_range = e.target.value || null; });
+
+    var inp = document.getElementById('fc-city'), list = document.getElementById('fc-sug');
+    var ok = document.getElementById('fc-city-ok'), abroad = document.getElementById('fc-abroad');
+    var timer = null, seq = 0;
+    function choose(label) {
+      profile.city = label;
+      list.hidden = true; list.innerHTML = '';
+      inp.style.display = 'none';
+      document.getElementById('fc-city-name').textContent = label;
+      ok.classList.add('fc-on');
+    }
+    function unchoose() {
+      profile.city = null; abroad.checked = false;
+      ok.classList.remove('fc-on');
+      inp.style.display = ''; inp.value = ''; inp.focus();
+    }
+    document.getElementById('fc-city-clear').addEventListener('click', unchoose);
+    abroad.addEventListener('change', function () {
+      if (abroad.checked) { choose('Hors de France'); } else { unchoose(); }
+    });
+    inp.addEventListener('input', function () {
+      clearTimeout(timer);
+      var q = inp.value.trim();
+      if (q.length < 2) { list.hidden = true; list.innerHTML = ''; return; }
+      timer = setTimeout(function () {
+        var my = ++seq;
+        fetch('https://geo.api.gouv.fr/communes?nom=' + encodeURIComponent(q) + '&fields=nom,codeDepartement&boost=population&limit=6')
+          .then(function (r) { return r.ok ? r.json() : []; })
+          .then(function (rows) {
+            if (my !== seq) return;
+            list.innerHTML = '';
+            rows.forEach(function (c) {
+              var li = document.createElement('li');
+              var label = c.nom + ' (' + c.codeDepartement + ')';
+              li.innerHTML = esc(c.nom) + ' <small>(' + esc(c.codeDepartement) + ')</small>';
+              li.addEventListener('mousedown', function (e) { e.preventDefault(); choose(label); });
+              li.addEventListener('touchend', function (e) { e.preventDefault(); choose(label); });
+              list.appendChild(li);
+            });
+            list.hidden = !rows.length;
+          })
+          .catch(function () { list.hidden = true; }); // liste indisponible : la ville reste facultative
+      }, 250);
+    });
+    inp.addEventListener('blur', function () { setTimeout(function () { list.hidden = true; }, 200); });
   }
 
   function setError(msg, bad) {
@@ -206,7 +315,7 @@
       var res = await fetch(SUPA_URL + '/auth/v1/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'apikey': SUPA_KEY },
-        body: JSON.stringify({ email: email, password: pass, data: { pseudo: pseudo, avatar_emoji: 'avatar1' } })
+        body: JSON.stringify({ email: email, password: pass, data: { pseudo: pseudo, avatar_emoji: 'avatar1', team_size: profile.team_size, age_range: profile.age_range, city: profile.city } })
       });
       var data = await res.json();
       if (!res.ok) throw new Error(data.msg || data.error_description || 'Erreur inscription');
@@ -215,11 +324,11 @@
 
       // Adresse déjà utilisée : Supabase répond « ok » avec une identité vide.
       if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-        p.email = email; write(p);
+        p.email = email; p.profile = profile; write(p);
         return showDone('<p>Un compte existe déjà avec cette adresse. Connecte-toi : ton temps et ton badge seront enregistrés sur ce compte.</p>', true);
       }
 
-      p.email = email; write(p);
+      p.email = email; p.profile = profile; write(p);
 
       if (data.access_token && data.user) {
         // Pas de confirmation d'e-mail exigée : le compte est actif tout de suite.
@@ -289,6 +398,16 @@
           currentPlayer.total_xp = cur + p.xp;
         }
         if (typeof awardCompasses === 'function') awardCompasses(uid, reward, before);
+      }
+
+      // Profil saisi à la création du compte (équipe, âge, ville) — n'empêche jamais l'enregistrement du badge
+      var pr = p.profile || {}, patch = {};
+      if (pr.team_size) patch.team_size = pr.team_size;
+      if (pr.age_range) patch.age_range = pr.age_range;
+      if (pr.city) patch.city = pr.city;
+      if (Object.keys(patch).length) {
+        try { await supaFetch('players?id=eq.' + uid, { method: 'PATCH', prefer: 'return=minimal', body: patch }); }
+        catch (e) { console.error('Profil joueur non enregistré :', e); }
       }
 
       localStorage.removeItem(KEY);
