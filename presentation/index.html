@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les Aventures de Flavia Flint</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="claude:search" content="Page de présentation de l'application gratuite Les Aventures de Flavia Flint, par Récits d'Aventures : chasses au trésor et enquêtes en famille autour du patrimoine de la Dracénie. On y voit des captures de l'app (carte, badges, classement, énigmes) et un bouton pour l'ouvrir. Fond vert forêt et parchemin, style carnet d'aventure. Aussi appelée app de géocaching familial ou escape game en extérieur.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Plan : un seul monde visuel (carnet d'aventure). Bandeau vert forêt, sections parchemin, accent ambre et terre cuite. Colonne unique, galerie horizontale. */
+:root{
+  --forest:#2d4a2d;
+  --forest-2:#3a5c3a;
+  --parchment:#ede0c4;
+  --parchment-2:#e3d3ae;
+  --amber:#e0a02e;
+  --terra:#c0602b;
+  --ink:#1f2a21;
+  --muted:#5b6556;
+  --display:'Playfair Display',Georgia,'Times New Roman',serif;
+  --body:'Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--parchment);position:relative;color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.55}
+body::before{content:'';position:fixed;inset:0;z-index:-1;background:url(/topo-app.svg) center/cover no-repeat;pointer-events:none}
+.on-green{background:var(--forest) url(/topo-app-green.svg) center/cover no-repeat}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.15;margin:0}
+p{margin:0}
+</style>
+</head>
+<body>
+
+<header>
+<style>
+header{background:var(--forest) url(/topo-app-green.svg) center/cover no-repeat;color:var(--parchment);padding:36px 0 44px}
+.brand{font-weight:700;letter-spacing:.14em;font-size:13px;color:var(--amber);text-transform:uppercase}
+header h1{font-size:clamp(34px,8vw,52px);margin:14px 0 14px;color:#fff}
+header h1 span{color:var(--amber)}
+.lead{font-size:19px;max-width:34em;color:#e8dfc6}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 26px;padding:0;list-style:none}
+.tags li{border:1px solid rgba(244,235,212,.35);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600}
+.btn{display:inline-block;background:var(--terra);color:#fff;text-decoration:none;font-weight:700;font-size:18px;padding:14px 26px;border-radius:12px;box-shadow:0 3px 0 #8f4219;transition:transform .15s}
+.btn:hover{transform:translateY(-1px)}
+.note{margin-top:12px;font-size:14px;color:#c9c2a8}
+</style>
+<div class="wrap">
+  <div class="brand">Récits d'Aventures</div>
+  <h1>Les Aventures de <span>Flavia Flint</span></h1>
+  <p class="lead">Des chasses au trésor et des enquêtes à vivre en famille, dehors, au fil du patrimoine de la Dracénie. Une application gratuite, sans rien à installer.</p>
+  <ul class="tags">
+    <li>Gratuite</li>
+    <li>En famille</li>
+    <li>Draguignan et alentours</li>
+    <li>Phase de test</li>
+  </ul>
+  <a class="btn" href="https://app.recitsdaventures.com">Ouvrir l'application</a>
+  <p class="note">Elle s'ouvre dans votre navigateur, sur téléphone comme sur ordinateur.</p>
+</div>
+</header>
+
+<main>
+<section>
+<style>
+section{padding:44px 0}
+section h2{font-size:clamp(26px,6vw,34px);margin-bottom:10px}
+.intro{color:var(--muted);max-width:36em;margin-bottom:24px}
+.modes{display:grid;gap:14px;grid-template-columns:1fr}
+.mode{background:#fffaf0;border:1px solid var(--parchment-2);border-left:6px solid var(--amber);border-radius:12px;padding:16px 18px}
+.mode:nth-child(2){border-left-color:var(--terra)}
+.mode:nth-child(3){border-left-color:var(--forest-2)}
+.mode h3{font-size:20px;margin-bottom:4px}
+.mode p{color:var(--muted);font-size:16px}
+.museum{margin-top:18px;background:var(--forest);color:var(--parchment);border-radius:12px;padding:16px 18px}
+.museum strong{color:var(--amber)}
+</style>
+<div class="wrap">
+  <h2>Trois façons de jouer</h2>
+  <p class="intro">Chaque jeu se joue sur place, avec le GPS du téléphone et une boussole intégrée.</p>
+  <div class="modes">
+    <div class="mode"><h3>Les caches virtuelles</h3><p>Des lieux remarquables à découvrir et à valider sur place, pour apprendre l'histoire de la commune en se promenant.</p></div>
+    <div class="mode"><h3>Les trésors oubliés</h3><p>Du géocaching pur : des coffres cachés à retrouver sur le terrain.</p></div>
+    <div class="mode"><h3>Les chasses et enquêtes de Flavia Flint</h3><p>Nos grands scénarios. Des aventures d'environ une heure, qui vous demandent d'explorer plusieurs lieux et de résoudre des énigmes en famille.</p></div>
+  </div>
+  <p class="museum"><strong>Dans le secret des œuvres</strong> est un escape game qui se joue directement dans le Musée des Beaux-Arts de Draguignan, réalisé en partenariat avec le musée.</p>
+</div>
+</section>
+
+<section style="background:rgba(227,211,174,.55)">
+<style>
+.gallery-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:16px}
+.gallery-head h2{margin:0}
+.arrows{display:flex;gap:8px}
+.arrows button{width:44px;height:44px;border-radius:50%;border:2px solid var(--forest);background:transparent;color:var(--forest);font-size:20px;font-weight:700;cursor:pointer}
+.arrows button:hover{background:var(--forest);color:var(--parchment)}
+.scroller{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 20px 18px;scrollbar-width:thin}
+.shot{flex:0 0 auto;width:min(260px,72vw);scroll-snap-align:center;margin:0;min-width:0}
+.shot img{display:block;width:100%;height:auto;border-radius:14px;border:3px solid var(--forest);box-shadow:0 8px 18px rgba(27,44,32,.25);background:var(--forest)}
+.shot figcaption{margin-top:10px;font-size:15px;color:var(--muted)}
+.shot figcaption b{display:block;color:var(--ink);font-family:var(--display);font-size:17px}
+@media (min-width:700px){.scroller{padding-left:max(20px,calc((100vw - 760px)/2 + 20px))}}
+</style>
+<div class="wrap gallery-head">
+  <h2>L'application en images</h2>
+  <div class="arrows"><button type="button" id="prev" aria-label="Précédent">←</button><button type="button" id="next" aria-label="Suivant">→</button></div>
+</div>
+<div class="scroller" id="scroller" tabindex="0" aria-label="Captures d'écran de l'application">
+  <figure class="shot"><img src="img/1-Accueil.png" alt="Écran d'accueil de l'application" width="432" height="911"><figcaption><b>L'accueil</b>L'univers de Flavia et les dernières aventures.</figcaption></figure>
+  <figure class="shot"><img src="img/2-Carte.png" alt="Carte avec les lieux à découvrir" width="432" height="911"><figcaption><b>La carte</b>Échos du patrimoine, coffres cachés et aventures autour de vous.</figcaption></figure>
+  <figure class="shot"><img src="img/6-Aventure-etape-GPS.png" alt="Étape guidée par GPS devant une église" width="428" height="904"><figcaption><b>Une étape guidée</b>La boussole vous mène jusqu'au lieu.</figcaption></figure>
+  <figure class="shot"><img src="img/7-Aventure-enigme.png" alt="Énigme sur la façade d'une église" width="430" height="906"><figcaption><b>Une énigme</b>On observe, on réfléchit, on répond.</figcaption></figure>
+  <figure class="shot"><img src="img/5-Badges.png" alt="Badges à collectionner" width="476" height="645"><figcaption><b>Les badges</b>Un badge à collectionner pour chaque aventure réussie.</figcaption></figure>
+  <figure class="shot"><img src="img/4-Collections-badges.png" alt="Collections du patrimoine à compléter" width="521" height="850"><figcaption><b>Les collections</b>Des lieux à compléter, de Éclaireur à Légende.</figcaption></figure>
+  <figure class="shot"><img src="img/3-Classement.png" alt="Classement des explorateurs" width="432" height="911"><figcaption><b>Le classement</b>Les explorateurs se comparent. Les noms affichés sont des exemples.</figcaption></figure>
+</div>
+</section>
+
+<section>
+<style>
+.prog{display:grid;gap:12px;grid-template-columns:1fr;margin-top:6px}
+.prog div{border-top:3px solid var(--amber);padding-top:10px}
+.prog b{font-family:var(--display);font-size:19px;display:block}
+.prog span{color:var(--muted);font-size:16px}
+</style>
+<div class="wrap">
+  <h2>On joue, on progresse</h2>
+  <p class="intro">Chaque aventure terminée fait avancer la partie.</p>
+  <div class="prog">
+    <div><b>Des badges à collectionner</b><span>Un par chasse, enquête ou coffre retrouvé.</span></div>
+    <div><b>Des boussoles</b><span>Elles débloquent peu à peu l'histoire de Flavia Flint.</span></div>
+    <div><b>Un classement</b><span>Pour se mesurer aux autres explorateurs.</span></div>
+  </div>
+</div>
+</section>
+
+<section class="on-green" style="color:var(--parchment)">
+<style>
+.cta h2{color:#fff}
+.cta p{max-width:34em;color:#e8dfc6;margin-bottom:12px}
+.cta .btn{margin-top:8px}
+</style>
+<div class="wrap cta">
+  <h2>Nous cherchons des bêta-testeurs</h2>
+  <p>L'application est en phase de test. Nous voulons savoir si elle est claire, si les énigmes sont bien pensées et ce qui donnerait envie de rejouer.</p>
+  <p>Essayez une aventure, puis dites-nous simplement ce qui marche et ce qui ne marche pas, en répondant au message qui vous a conduit ici.</p>
+  <a class="btn" href="https://app.recitsdaventures.com">Ouvrir l'application</a>
+</div>
+</section>
+</main>
+
+<footer>
+<style>
+footer{background:#1f3520 url(/topo-app-green.svg) center/cover no-repeat;color:#b9b49c;padding:22px 0;font-size:14px}
+</style>
+<div class="wrap">Récits d'Aventures, Draguignan (Var). Application gratuite pendant la phase de test.</div>
+</footer>
+
+<script>
+(function(){
+  var s=document.getElementById('scroller');
+  function step(d){var w=s.querySelector('.shot').offsetWidth+16;s.scrollBy({left:d*w,behavior:'smooth'});}
+  document.getElementById('prev').addEventListener('click',function(){step(-1)});
+  document.getElementById('next').addEventListener('click',function(){step(1)});
+  s.addEventListener('keydown',function(e){if(e.key==='ArrowRight'){step(1);e.preventDefault()}if(e.key==='ArrowLeft'){step(-1);e.preventDefault()}});
+})();
+</script>
+</body>
+</html>
