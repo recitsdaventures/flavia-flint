@@ -95,7 +95,15 @@
       (!f.type || o.type === f.type) && (!f.zone || o.zone === f.zone) && (!f.statut || o.statut === f.statut) &&
       (!f.q || (o.nom + ' ' + (o.commune || '')).toLowerCase().includes(f.q.toLowerCase())));
     const count = {}; st.orgs.forEach(o => { count[o.statut] = (count[o.statut] || 0) + 1; });
+    const parType = {}, avecMail = {};
+    st.orgs.forEach(o => { parType[o.type] = (parType[o.type] || 0) + 1; if (nbContacts[o.id]) avecMail[o.type] = (avecMail[o.type] || 0) + 1; });
+    const tuilesTypes = Object.keys(TYPES).filter(t => parType[t]).sort((a, b) => parType[b] - parType[a]).map(t =>
+      `<div data-type-tuile="${e(t)}" style="cursor:pointer;background:${f.type === t ? '#EEF2FF' : '#fff'};border:1px solid var(--gray-brd);border-radius:10px;padding:8px 14px;min-width:92px;"><div style="font-size:20px;font-weight:700;">${parType[t]}</div><div style="font-size:11px;color:#6B7280;">${e(TYPES[t])}</div><div style="font-size:10px;color:#9CA3AF;">${avecMail[t] || 0} avec e-mail</div></div>`).join('');
     body.innerHTML = `
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <div style="background:#111827;color:#fff;border-radius:10px;padding:8px 14px;"><div style="font-size:20px;font-weight:700;">${st.orgs.length}</div><div style="font-size:11px;opacity:.8;">Total</div></div>
+        ${tuilesTypes}
+      </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
         ${['a_contacter','contacte','a_repondu','interesse','rdv','refus','exclu'].map(s => `<div style="background:#fff;border:1px solid var(--gray-brd);border-radius:10px;padding:8px 14px;"><div style="font-size:20px;font-weight:700;">${count[s] || 0}</div><div style="font-size:11px;color:#6B7280;">${STATUTS[s]}</div></div>`).join('')}
       </div>
@@ -120,6 +128,7 @@
     const bind = (id, k) => body.querySelector(id).onchange = ev => { st.filtre[k] = ev.target.value; renderOrgs(body); };
     bind('#pf-type', 'type'); bind('#pf-zone', 'zone'); bind('#pf-statut', 'statut');
     body.querySelector('#pf-q').oninput = ev => { st.filtre.q = ev.target.value; renderOrgs(body); body.querySelector('#pf-q').focus(); };
+    body.querySelectorAll('[data-type-tuile]').forEach(d => d.onclick = () => { st.filtre.type = st.filtre.type === d.dataset.typeTuile ? '' : d.dataset.typeTuile; renderOrgs(body); });
     body.querySelector('#p-add-org').onclick = () => modalOrg();
     body.querySelectorAll('[data-statut]').forEach(s => s.onchange = async () => {
       let motif = null;
