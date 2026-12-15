@@ -1,4 +1,9 @@
 {
+  "redirects": [
+    { "source": "/g", "destination": "/?utm_source=geocaching&utm_medium=message&utm_content=app", "permanent": false },
+    { "source": "/gp", "destination": "/presentation/?utm_source=geocaching&utm_medium=message&utm_content=presentation", "permanent": false },
+    { "source": "/fb", "destination": "/presentation/?utm_source=facebook&utm_medium=message&utm_content=presentation", "permanent": false }
+  ],
   "headers": [
     {
       "source": "/(.*)\\.(webp|png|jpe?g|svg|woff2?|ttf)",

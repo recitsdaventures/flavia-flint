@@ -602,6 +602,9 @@ textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
       <button class="nav-item" onclick="showPage('b2b', this)">
         <span class="nav-icon"><svg><use href="#a-flag"/></svg></span> B2B Partenaires
       </button>
+      <button class="nav-item" onclick="showPage('prospection', this)">
+        <span class="nav-icon"><svg><use href="#a-flag"/></svg></span> Prospection
+      </button>
     </nav>
     <div class="sidebar-footer">
       <a href="index.html" target="_blank" style="text-decoration:none; display:block; margin-bottom:8px;">
@@ -978,6 +981,9 @@ textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
       <!-- Tableau -->
       <div class="table-wrap" id="clients-table"></div>
     </div>
+
+    <!-- ═══ PAGE : PROSPECTION (GRC, voir admin-prospection.js) ═══ -->
+    <div id="page-prospection" class="page"></div>
 
     <!-- ═══ PAGE : B2B PARTENAIRES ═══ -->
     <div id="page-b2b" class="page">
@@ -1505,7 +1511,7 @@ function showPage(name, btn) {
   document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
   document.getElementById('page-' + name).classList.add('active');
   if (btn) btn.classList.add('active');
-  const titles = { dashboard:'Tableau de bord', carte:'Carte des caches et scénarios', adventures:'Aventures', players:'Joueurs', badges:'Badges', collections:'Collections', caches:'Caches virtuelles', authors:'Auteurs', professor:'Professeur Flint', 'flavia-chapters':'Chapitres Flavia Flint', 'partner-qr':'QR Partenaires', titles:'Titres & Récompenses', 'xp-validations':'Validations XP', satisfaction:'Avis joueurs', settings:'Paramètres', clients:'Fichier Clients', b2b:'B2B Partenaires' };
+  const titles = { dashboard:'Tableau de bord', carte:'Carte des caches et scénarios', adventures:'Aventures', players:'Joueurs', badges:'Badges', collections:'Collections', caches:'Caches virtuelles', authors:'Auteurs', professor:'Professeur Flint', 'flavia-chapters':'Chapitres Flavia Flint', 'partner-qr':'QR Partenaires', titles:'Titres & Récompenses', 'xp-validations':'Validations XP', satisfaction:'Avis joueurs', settings:'Paramètres', clients:'Fichier Clients', b2b:'B2B Partenaires', prospection:'Prospection' };
   document.getElementById('page-title').textContent = titles[name] || name;
   if (name === 'carte') AdminCarte.open();
   if (name === 'adventures') loadAdventures();
@@ -1524,6 +1530,7 @@ function showPage(name, btn) {
   if (name === 'settings') loadAppSettings();
   if (name === 'clients') loadClientsPage();
   if (name === 'b2b') loadB2BPage();
+  if (name === 'prospection') loadProspectionPage();
 }
 
 // ── Raccourcis cliquables depuis les cartes KPI du tableau de bord
@@ -6659,5 +6666,6 @@ checkAdminRole().then(() => {
 });
 </script>
 <script src="admin-carte.js"></script>
+<script src="admin-prospection.js"></script>
 </body>
 </html>
