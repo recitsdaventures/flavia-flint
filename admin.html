@@ -755,6 +755,7 @@ textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
       </div>
       <div id="players-stats" style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px;"></div>
       <div id="players-table"></div>
+      <div id="museum-results" style="margin-top:36px;"></div>
     </div>
 
     <!-- ═══ PAGE : BADGES ═══ -->
@@ -3494,6 +3495,7 @@ async function loadPlayersPage() {
       <div class="stat-card"><div class="label">Avec équipe renseignée</div><div class="value">${withTeam}</div></div>`;
 
     renderPlayersTable();
+    loadMuseumResults(); // section Musée, indépendante : une erreur ici ne bloque pas la liste des joueurs
   } catch(e) {
     showToast('Erreur chargement joueurs : ' + e.message, true);
   } finally {
@@ -3544,6 +3546,82 @@ function renderPlayersTable() {
         </div></td>
       </tr>`).join('')}
     </tbody></table>`;
+}
+
+// ── Musée des Beaux-Arts : équipes préinscrites et résultats des invités ──
+let museumRows = [];
+async function loadMuseumResults() {
+  const el = document.getElementById('museum-results');
+  if (!el) return;
+  try {
+    const [prereg, results] = await Promise.all([
+      supa('GET', 'museum_preregistrations', null, '?select=team_name,email,newsletter_opt_in,created_at&order=created_at.desc'),
+      supa('GET', 'museum_results', null, '?select=team_name,email,duration_seconds,attempts,xp,created_at,claimed_at&order=created_at.desc')
+    ]);
+    const byEmail = {};
+    (results || []).forEach(r => { byEmail[(r.email || '').toLowerCase()] = r; });
+    const seen = {};
+    museumRows = (prereg || []).map(p => {
+      const k = (p.email || '').toLowerCase();
+      seen[k] = true;
+      return { team: p.team_name, email: p.email, newsletter: p.newsletter_opt_in, registered: p.created_at, result: byEmail[k] || null };
+    });
+    // Résultat sans préinscription correspondante (cas rare) : on l'affiche quand même
+    (results || []).forEach(r => {
+      if (!seen[(r.email || '').toLowerCase()]) museumRows.push({ team: r.team_name, email: r.email, newsletter: null, registered: null, result: r });
+    });
+
+    const finished = museumRows.filter(r => r.result).length;
+    const claimed = museumRows.filter(r => r.result && r.result.claimed_at).length;
+    const news = museumRows.filter(r => r.newsletter).length;
+    const fmt = sec => { const m = Math.floor(sec / 60), s = sec % 60; return m + ' min ' + String(s).padStart(2, '0') + ' s'; };
+    const fd = d => d ? new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+
+    el.innerHTML = `
+      <div class="section-header">
+        <div class="section-title">🏛️ Musée des Beaux-Arts — équipes</div>
+        <button class="btn btn-secondary btn-sm" onclick="exportMuseumCsv()">⬇️ Exporter CSV</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px;">
+        <div class="stat-card"><div class="label">Équipes préinscrites</div><div class="value">${museumRows.length}</div></div>
+        <div class="stat-card"><div class="label">Scénarios terminés</div><div class="value">${finished}</div></div>
+        <div class="stat-card"><div class="label">Comptes récupérés</div><div class="value">${claimed}</div></div>
+        <div class="stat-card"><div class="label">Acceptent la newsletter</div><div class="value">${news}</div></div>
+      </div>
+      ${museumRows.length ? `<table>
+        <thead><tr><th>Équipe</th><th>E-mail</th><th>Newsletter</th><th>Préinscrite le</th><th>Temps</th><th>XP</th><th>Terminé le</th><th>Compte</th></tr></thead>
+        <tbody>${museumRows.map(r => `<tr>
+          <td><strong>${escapeHtml(r.team || '—')}</strong></td>
+          <td>${escapeHtml(r.email || '—')}</td>
+          <td style="text-align:center;">${r.newsletter == null ? '—' : (r.newsletter ? '✅' : '—')}</td>
+          <td style="font-size:12px;color:#9CA3AF;">${fd(r.registered)}</td>
+          <td>${r.result ? fmt(r.result.duration_seconds || 0) : '—'}</td>
+          <td>${r.result ? (r.result.xp || 0) : '—'}</td>
+          <td style="font-size:12px;color:#9CA3AF;">${r.result ? fd(r.result.created_at) : '—'}</td>
+          <td>${r.result ? (r.result.claimed_at ? '✅ ' + fd(r.result.claimed_at) : 'pas encore') : '—'}</td>
+        </tr>`).join('')}</tbody></table>`
+      : '<div class="empty-state"><div class="empty-icon">🏛️</div><div class="empty-title">Aucune équipe préinscrite pour l\'instant</div></div>'}`;
+  } catch (e) {
+    el.innerHTML = '';
+    console.error('Section musée :', e);
+  }
+}
+
+function exportMuseumCsv() {
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = [['Équipe', 'E-mail', 'Newsletter', 'Préinscrite le', 'Temps (s)', 'XP', 'Terminé le', 'Compte récupéré le'].map(q).join(';')];
+  museumRows.forEach(r => lines.push([
+    r.team, r.email, r.newsletter ? 'oui' : 'non', r.registered || '',
+    r.result ? r.result.duration_seconds : '', r.result ? r.result.xp : '',
+    r.result ? r.result.created_at : '', r.result && r.result.claimed_at ? r.result.claimed_at : ''
+  ].map(q).join(';')));
+  const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'musee-equipes.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }
 
 // Formate un total de secondes en "Xh Ymin" (ou "Ymin" / "—" si vide) pour
