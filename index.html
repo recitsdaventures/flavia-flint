@@ -6977,7 +6977,9 @@ function renderHintSection() {
   const hints    = (step?.hint || '').split('|').map(h => h.trim()).filter(Boolean);
   if (!hints.length) { container.innerHTML = ''; return; }
 
-  const penalties = [10, 20, 30];
+  // Scénario du musée : pas de compétition, donc aucune pénalité d'XP pour les indices
+  const noPenalty = currentAdv?.id === '9e4eb0f4-823f-4c5c-88bb-2d3c2228b6ef';
+  const penalties = noPenalty ? [0, 0, 0] : [10, 20, 30];
   let html = '';
   for (let i = 0; i < currentHintLevel; i++) {
     html += `<div class="hint-reveal">
@@ -6986,9 +6988,9 @@ function renderHintSection() {
     </div>`;
   }
   if (currentHintLevel < hints.length) {
-    const penalty = penalties[currentHintLevel] || 30;
+    const penalty = noPenalty ? 0 : (penalties[currentHintLevel] || 30);
     html += `<button class="btn-hint" onclick="revealHint(${currentHintLevel + 1}, ${penalty})" style="margin-top:${currentHintLevel > 0 ? '8px' : '0'};">
-      💡 Indice ${currentHintLevel + 1} (−${penalty} XP)
+      💡 Indice ${currentHintLevel + 1}${noPenalty ? '' : ` (−${penalty} XP)`}
     </button>`;
   }
   container.innerHTML = html;
