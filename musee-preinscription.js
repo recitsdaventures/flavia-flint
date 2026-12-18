@@ -118,51 +118,70 @@
   }
 
   // ── Préchargement du scénario (textes + images) ───────────────────────
-  // Lancé dès l'ouverture du scénario, pendant que le joueur saisit son équipe et son
-  // e-mail : au musée le réseau est mauvais, une fois dans les salles le scénario doit
-  // pouvoir continuer sans connexion. Les textes sont déjà chargés avec la liste des
-  // aventures (copie locale automatique) ; il reste les images, que le service worker
-  // met en cache. Quelques images à la fois, avec nouvelles tentatives.
-  var warmed = false;
-  function warmOffline(adv) {
-    if (warmed || !adv) return;
-    warmed = true;
+  // Les images portent l'histoire du scénario : elles doivent TOUTES être sur le téléphone
+  // avant de perdre le réseau. Lancé dès l'ouverture du scénario, pendant que le joueur
+  // saisit son équipe et son e-mail. Les textes sont déjà chargés avec la liste des aventures
+  // (copie locale automatique). Les images (vignettes affichées, puis versions en grand pour
+  // le zoom) sont mises en cache par le service worker. Quelques images à la fois, avec de
+  // nombreuses nouvelles tentatives, et reprise automatique au retour du réseau, à chaque
+  // retour dans l'app et à chaque nouvelle ouverture du scénario, jusqu'à ce que tout y soit.
+  var warmAdv = null, warmRunning = false;
+  function warmList(adv) {
     var seen = {}, thumbs = [], fulls = [];
     function add(list, u) { if (u && !seen[u]) { seen[u] = 1; list.push(u); } }
     add(thumbs, adv.cover_thumb_url || adv.cover_image_url);
     add(thumbs, adv.badge_thumb_url || adv.badge_image_url);
     (adv.steps || []).forEach(function (st) { add(thumbs, st.image_thumb_url || st.image_url); });
-    // Pleine taille (zoom 🔍) : seulement si la connexion n'est pas lente et pas en économie de données
-    var c = navigator.connection;
-    var light = c && (c.saveData || /(^|-)2g|3g/.test(c.effectiveType || ''));
-    if (!light) (adv.steps || []).forEach(function (st) { add(fulls, st.image_url); });
-    var queue = thumbs.concat(fulls);
-    if (!queue.length) return;
-
-    function one(url, tries) {
-      return fetch(url, { mode: 'no-cors' }).catch(function () {
-        if (tries <= 0) return null;
-        return new Promise(function (r) { setTimeout(r, 2500 * (4 - tries)); }).then(function () { return one(url, tries - 1); });
-      });
-    }
-    function worker() {
-      var u = queue.shift();
-      if (!u) return Promise.resolve();
-      return one(u, 3).then(worker);
-    }
-    function go() { for (var i = 0; i < 3; i++) worker(); }
-
+    (adv.steps || []).forEach(function (st) { add(fulls, st.image_url); });
+    return thumbs.concat(fulls);
+  }
+  function isCached(url) {
+    if (!('caches' in window)) return Promise.resolve(false);
+    return caches.match(url).then(function (r) { return !!r; }).catch(function () { return false; });
+  }
+  function fetchWithRetry(url, tries) {
+    return fetch(url, { mode: 'no-cors' }).catch(function () {
+      if (tries <= 0) return null;
+      return new Promise(function (r) { setTimeout(r, 3000); }).then(function () { return fetchWithRetry(url, tries - 1); });
+    });
+  }
+  function runWarm() {
+    if (warmRunning || !warmAdv) return;
+    warmRunning = true;
+    var all = warmList(warmAdv);
+    // Ne retélécharger que ce qui manque encore
+    Promise.all(all.map(isCached)).then(function (flags) {
+      var queue = all.filter(function (u, i) { return !flags[i]; });
+      window._museumWarm = { total: all.length, missing: queue.length };
+      function worker() {
+        var u = queue.shift();
+        if (!u) return Promise.resolve();
+        return fetchWithRetry(u, 5).then(function () {
+          if (window._museumWarm) window._museumWarm.missing = queue.length;
+          return worker();
+        });
+      }
+      var workers = [];
+      for (var i = 0; i < 3; i++) workers.push(worker());
+      return Promise.all(workers);
+    }).catch(function () {}).then(function () { warmRunning = false; });
+  }
+  function warmOffline(adv) {
+    if (!adv) return;
+    warmAdv = adv;
     // Attendre que le service worker contrôle la page, sinon les images ne seraient pas mises en cache
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready.then(function () {
-        if (navigator.serviceWorker.controller) return go();
+        if (navigator.serviceWorker.controller) return runWarm();
         var started = false;
-        function once() { if (!started) { started = true; go(); } }
+        function once() { if (!started) { started = true; runWarm(); } }
         navigator.serviceWorker.addEventListener('controllerchange', once);
         setTimeout(once, 4000);
-      }).catch(go);
-    } else { go(); }
+      }).catch(runWarm);
+    } else { runWarm(); }
   }
+  window.addEventListener('online', function () { runWarm(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && navigator.onLine) runWarm(); });
 
   function openScenario() {
     var adv = adventures.find(function (a) { return a.id === cfg.adventureId; });

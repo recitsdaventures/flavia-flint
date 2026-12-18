@@ -6239,6 +6239,16 @@ let advNbState = { typing: false, fullText: '', hasInteraction: false, onReveale
 // pour que le zoom ne soit jamais pixelisé). `opts.thumb`, si fourni, est une version
 // compressée utilisée pour l'affichage normal (beaucoup plus rapide à charger) — à
 // défaut de miniature (anciennes étapes), on retombe simplement sur l'original.
+// Image d'étape non chargée (réseau coupé) : on réessaie pendant un moment au lieu de la laisser
+// vide, car les images portent l'histoire du scénario. Le spinner reste visible entre-temps.
+function advImgRetry(img) {
+  const n = parseInt(img.dataset.retry || '0', 10);
+  if (n >= 20) { img.classList.add('loaded'); return; }
+  img.dataset.retry = String(n + 1);
+  const src = img.getAttribute('src');
+  setTimeout(() => { if (img.isConnected) { img.removeAttribute('src'); img.setAttribute('src', src); } }, 2500);
+}
+
 function advNbImageHtml(url, opts) {
   // Étape "scanner un QR code" : remplace entièrement la zone image par la
   // caméra (scan inline, démarré/arrêté par startInlineQRScan()/stopInlineQRScan())
@@ -6270,7 +6280,7 @@ function advNbImageHtml(url, opts) {
   // Fondu + spinner tant que l'image n'est pas chargée (cf. .adv-nb-img-spinner) :
   // onload/onerror ajoutent .loaded dans tous les cas (y compris une image déjà
   // en cache grâce au préchargement — la transition est alors instantanée).
-  return `<div class="adv-nb-image-wrap">${blurBg}<img class="adv-nb-image${hotspot ? ' hotspot-img' : ''}" src="${displaySrc}" alt="" ${imgTap} onload="this.classList.add('loaded')" onerror="this.classList.add('loaded')"${focalStyle}/><div class="adv-nb-img-spinner"></div>${zoomBtn}</div>`;
+  return `<div class="adv-nb-image-wrap">${blurBg}<img class="adv-nb-image${hotspot ? ' hotspot-img' : ''}" src="${displaySrc}" alt="" ${imgTap} onload="this.classList.add('loaded')" onerror="advImgRetry(this)"${focalStyle}/><div class="adv-nb-img-spinner"></div>${zoomBtn}</div>`;
 }
 
 // Précharge en arrière-plan une liste d'images (déduplique, ignore les URLs
