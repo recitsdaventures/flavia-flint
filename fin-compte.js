@@ -24,6 +24,8 @@
   var KEY = 'ff_pending_completion';
   var MAX_AGE = 30 * 24 * 3600 * 1000; // 30 jours
   var applying = false;
+  var MUSEUM_ID = '9e4eb0f4-823f-4c5c-88bb-2d3c2228b6ef'; // « Dans le secret des œuvres »
+  var museumDone = false; // le joueur vient de terminer le scénario du musée
   var profile = { team_size: null, age_range: null, city: null };
   var AGES = [['moins-12', 'Moins de 12 ans'], ['12-17', '12 à 17 ans'], ['18-34', '18 à 34 ans'], ['35-54', '35 à 54 ans'], ['55+', '55 ans et plus']];
 
@@ -73,6 +75,7 @@ select.fc-input{appearance:auto}\
 .fc-city-ok{display:none;align-items:center;gap:8px;padding:11px 14px;border-radius:10px;background:#EAF3EA;border:1.5px solid rgba(45,74,45,.35);font-size:15px;font-weight:600;color:var(--green-dark,#2D4A2D)}\
 .fc-city-ok.fc-on{display:flex}\
 .fc-city-ok button{margin-left:auto}\
+\
 @media (prefers-reduced-motion:reduce){.fc-card{animation:none}.fc-btn{transition:none}}';
 
   function esc(s) {
@@ -102,6 +105,7 @@ select.fc-input{appearance:auto}\
   // ── 1. Mise de côté du résultat d'un invité ───────────────────────────
   function record(info) {
     if (!guest() || !info || !info.adventure_id) return;
+    museumDone = info.adventure_id === MUSEUM_ID;
     write({
       adventure_id: info.adventure_id,
       title: info.title || '',
@@ -132,7 +136,68 @@ select.fc-input{appearance:auto}\
   }
   function leave() {
     close();
-    if (typeof goBack === 'function') goBack();
+    finish();
+  }
+  function home() { if (typeof goBack === 'function') goBack(); }
+  // Fin de parcours : page de remerciement pour le scénario du musée, sinon retour à l'accueil
+  function finish() {
+    if (museumDone) { museumDone = false; showThanks(); } else home();
+  }
+
+  // ── Page de remerciement (scénario du musée) ──────────────────────────
+  function isIos() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function isInstalled() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || !!localStorage.getItem('ff_app_installed');
+  }
+  function showThanks() {
+    injectCss();
+    var p = read();
+    var ov = document.createElement('div');
+    ov.id = 'fc-thanks';
+    ov.className = 'fc-overlay';
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-modal', 'true');
+    ov.setAttribute('aria-labelledby', 'fc-thanks-title');
+    var installed = isInstalled();
+    ov.innerHTML =
+      '<div class="fc-card">' +
+        '<div class="fc-head">' +
+          (p && p.badge ? '<img class="fc-badge" src="' + esc(p.badge) + '" alt="">' : '') +
+          '<h2 class="fc-title" id="fc-thanks-title">Merci d’avoir joué !</h2>' +
+        '</div>' +
+        '<div class="fc-body fc-done">' +
+          '<p>L’équipe Récits d’Aventures vous remercie d’avoir joué à notre escape game au Musée des Beaux-Arts de Draguignan.</p>' +
+          (installed ? '' :
+            '<p>Si vous avez aimé cet univers, installez notre application gratuite et partez à la découverte de nos autres aventures.</p>' +
+            '<button type="button" class="fc-btn" id="fc-install">Installer l’application</button>' +
+            '<p class="fc-hint" id="fc-install-help" style="display:none;margin:10px 0 0;text-align:left"></p>') +
+          '<p style="margin-top:14px"><strong>À bientôt pour suivre les aventures de Flavia Flint !</strong></p>' +
+          '<button type="button" class="' + (installed ? 'fc-btn' : 'fc-later') + '" id="fc-thanks-home">' + (installed ? 'Retour à l’accueil' : 'Plus tard, retourner à l’accueil') + '</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(ov);
+    document.body.style.overflow = 'hidden';
+    document.getElementById('fc-thanks-home').addEventListener('click', function () {
+      ov.remove();
+      document.body.style.overflow = '';
+      home();
+    });
+    var ib = document.getElementById('fc-install');
+    if (ib) ib.addEventListener('click', function () {
+      var help = document.getElementById('fc-install-help');
+      var dp = (typeof deferredPrompt !== 'undefined') ? deferredPrompt : null;
+      if (dp && dp.prompt) {
+        dp.prompt();
+        if (dp.userChoice) dp.userChoice.then(function (c) {
+          if (c && c.outcome === 'accepted') { ov.remove(); document.body.style.overflow = ''; home(); }
+        });
+        return;
+      }
+      help.textContent = isIos()
+        ? 'Sur iPhone ou iPad : touche le bouton Partager (le carré avec une flèche), puis « Sur l’écran d’accueil ».'
+        : 'Ouvre le menu de ton navigateur (⋮ ou ⋯), puis choisis « Installer l’application » ou « Ajouter à l’écran d’accueil ».';
+      help.style.display = 'block';
+    });
   }
 
   function showPopup(p) {
@@ -340,7 +405,7 @@ select.fc-input{appearance:auto}\
         await loadCurrentPlayer(data.user); // enregistre le résultat via applyPending()
         if (typeof loadAdventures === 'function') loadAdventures();
         close();
-        if (typeof goBack === 'function') goBack();
+        finish();
         return;
       }
 
