@@ -6256,10 +6256,17 @@ function advNbImageHtml(url, opts) {
   const imgTap = hotspot ? `onclick="handleHotspotImageTap(event)"` : `onclick="openImageLightbox('${safeUrl}')"`;
   const zoomBtn = `<button type="button" class="adv-nb-zoom-btn" onclick="event.stopPropagation();openImageLightbox('${safeUrl}'${hotspot ? ',{hotspot:true}' : ''});" aria-label="Agrandir l'image">🔍</button>`;
   const blurBg = hotspot ? `<div class="adv-nb-image-blur" style="background-image:url('${displaySrc.replace(/'/g, '%27').replace(/"/g, '%22')}')"></div>` : '';
+  // Point de recadrage (image_focal_x/y, % de l'image, réglé dans l'admin —
+  // cf. renderFocalEditor() dans admin.html) : permet de garder le sujet visible
+  // même si le recadrage object-fit:cover (bannière fixe) ne tomberait pas
+  // naturellement dessus. Non appliqué en mode hotspot (object-fit:contain,
+  // image jamais recadrée) ni qr_scan (aucune image affichée).
+  const hasFocal = !hotspot && opts && opts.focalX != null && opts.focalY != null;
+  const focalStyle = hasFocal ? ` style="object-position:${opts.focalX}% ${opts.focalY}%;"` : '';
   // Fondu + spinner tant que l'image n'est pas chargée (cf. .adv-nb-img-spinner) :
   // onload/onerror ajoutent .loaded dans tous les cas (y compris une image déjà
   // en cache grâce au préchargement — la transition est alors instantanée).
-  return `<div class="adv-nb-image-wrap">${blurBg}<img class="adv-nb-image${hotspot ? ' hotspot-img' : ''}" src="${displaySrc}" alt="" ${imgTap} onload="this.classList.add('loaded')" onerror="this.classList.add('loaded')"/><div class="adv-nb-img-spinner"></div>${zoomBtn}</div>`;
+  return `<div class="adv-nb-image-wrap">${blurBg}<img class="adv-nb-image${hotspot ? ' hotspot-img' : ''}" src="${displaySrc}" alt="" ${imgTap} onload="this.classList.add('loaded')" onerror="this.classList.add('loaded')"${focalStyle}/><div class="adv-nb-img-spinner"></div>${zoomBtn}</div>`;
 }
 
 // Précharge en arrière-plan une liste d'images (déduplique, ignore les URLs
@@ -6445,7 +6452,7 @@ function renderStoryMode() {
 
   document.getElementById('mode-story').innerHTML = `
     <div class="adv-nb-wrap">
-      ${advNbImageHtml(image, { thumb: imageThumb })}
+      ${advNbImageHtml(image, { thumb: imageThumb, focalX: usesIntroImage ? null : step?.image_focal_x, focalY: usesIntroImage ? null : step?.image_focal_y })}
       <div class="adv-nb-paper" onclick="handleAdvNbTap(event)">
         <div class="adv-nb-text" id="adv-nb-text"></div>
         <button class="adv-nb-next-btn" id="adv-nb-next-btn" onclick="event.stopPropagation(); renderCompassMode();">Aller au prochain lieu →</button>
@@ -6501,7 +6508,7 @@ function renderCompassMode() {
 
   document.getElementById('mode-compass').innerHTML = `
     <div class="adv-nb-wrap">
-      ${advNbImageHtml(step.image_url, { thumb: step.image_thumb_url, hotspot: step.step_type === 'hotspot', qrScan: step.step_type === 'qr_scan' })}
+      ${advNbImageHtml(step.image_url, { thumb: step.image_thumb_url, hotspot: step.step_type === 'hotspot', qrScan: step.step_type === 'qr_scan', focalX: step.image_focal_x, focalY: step.image_focal_y })}
       <div class="adv-nb-paper" id="compass-paper" onclick="handleAdvNbTap(event)">
         <div class="adv-nb-text" id="adv-nb-text"></div>
         <div class="compass-dial-area" id="compass-reveal" style="display:none;">
@@ -6616,7 +6623,7 @@ function renderGeocacheArrivalMode() {
 
   document.getElementById('mode-compass').innerHTML = `
     <div class="adv-nb-wrap">
-      ${advNbImageHtml(step.image_url, { thumb: step.image_thumb_url })}
+      ${advNbImageHtml(step.image_url, { thumb: step.image_thumb_url, focalX: step.image_focal_x, focalY: step.image_focal_y })}
       <div class="adv-nb-paper">
         <div class="geocache-wrap">
           ${(step.enigme || step.title) ? `<div class="adv-nb-text" style="position:static;">${escapeHtml(step.enigme || step.title)}</div>` : ''}
@@ -6951,7 +6958,7 @@ function renderEnigmeMode() {
 
   document.getElementById('mode-enigme').innerHTML = `
     <div class="adv-nb-wrap">
-      ${advNbImageHtml(step.image_url, { thumb: step.image_thumb_url, hotspot: step.step_type === 'hotspot', qrScan: step.step_type === 'qr_scan' })}
+      ${advNbImageHtml(step.image_url, { thumb: step.image_thumb_url, hotspot: step.step_type === 'hotspot', qrScan: step.step_type === 'qr_scan', focalX: step.image_focal_x, focalY: step.image_focal_y })}
       <div class="adv-nb-paper" onclick="handleAdvNbTap(event)">
         ${enigmeBodyHtml(step)}
       </div>

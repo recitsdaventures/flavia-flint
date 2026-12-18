@@ -4684,6 +4684,8 @@ function loadStepsFromAdventure(dbSteps) {
     obj.hotspot_x = s.hotspot_x ?? null;
     obj.hotspot_y = s.hotspot_y ?? null;
     obj.hotspot_radius = s.hotspot_radius ?? 6;
+    obj.image_focal_x = s.image_focal_x ?? null;
+    obj.image_focal_y = s.image_focal_y ?? null;
     obj.has_step_timer = !!s.has_step_timer;
     obj.step_timer_seconds = s.step_timer_seconds ?? null;
     obj.step_timer_visible = s.step_timer_visible !== false;
@@ -5016,6 +5018,7 @@ function openStepPanel(uid) {
 
   applyInteractionTypeVisibility(step.interaction_type || 'free_text');
   if (step.interaction_type === 'hotspot') renderHotspotEditor(step);
+  renderFocalEditor(step);
   renderTransitionsInPanel(step);
   populateSingleNextSelect(step);
   onLocationsCountChange();
@@ -5087,6 +5090,7 @@ function renderPanelBody() {
         <div class="img-upload-icon">🖼️</div>
         <div class="img-upload-label"><strong>Clique pour choisir</strong><span class="formats">JPG, PNG, WebP · Max 5 Mo</span></div>
       </div>
+      <div id="panel-focal-editor"></div>
     </div>
 
     <div id="panel-enigme-wrap">
@@ -5282,6 +5286,7 @@ function onInteractionTypeChange() {
   }
   applyInteractionTypeVisibility(type);
   if (type === 'hotspot') renderHotspotEditor(step);
+  renderFocalEditor(step);
   if (type === 'continue' || type === 'free_text' || type === 'hotspot' || type === 'qr_scan') {
     // Ces types ne branchent jamais : au plus une transition.
     if (step.transitions.length > 1) step.transitions = step.transitions.slice(0, 1);
@@ -5326,6 +5331,64 @@ function placeHotspotFromClick(event) {
   renderHotspotEditor(step);
 }
 
+// -- POINT DE RECADRAGE (image de slide hors "hotspot"/"qr_scan") : l'image
+// est affichee dans l'app sur une banniere fixe en object-fit:cover, toujours
+// recadree sur le centre par defaut. Si le sujet n'est pas centre dans la photo
+// (format paysage, detail decentre), ce recadrage automatique le coupe. On
+// place un point de focale par clic -- meme mecanique que la zone a toucher --
+// utilise comme object-position cote app (cf. advNbImageHtml() dans index.html).
+// Non pertinent pour "hotspot" (image affichee en entier, object-fit:contain)
+// ni "qr_scan" (camera a la place de l'image) : masque pour ces deux types.
+function renderFocalEditor(step) {
+  const el = document.getElementById('panel-focal-editor');
+  if (!el) return;
+  const type = step.interaction_type || 'free_text';
+  const imgSrc = step._pendingImgPreviewUrl || step.image_url;
+  if (!imgSrc || type === 'hotspot' || type === 'qr_scan') { el.innerHTML = ''; return; }
+  const fx = step.image_focal_x != null ? step.image_focal_x : 50;
+  const fy = step.image_focal_y != null ? step.image_focal_y : 50;
+  const marker = '<div style="position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:3px solid #fff;background:rgba(196,98,45,0.9);box-shadow:0 0 0 2px rgba(0,0,0,0.4);pointer-events:none;left:' + fx + '%;top:' + fy + '%;"></div>';
+  el.innerHTML = ''
+    + '<label style="font-size:12px;font-weight:600;display:block;margin:10px 0 5px;">🎯 Point de recadrage <span style="font-weight:400;color:#888;">(clique sur l\'image pour centrer l\'affichage mobile dessus)</span></label>'
+    + '<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;">'
+    +   '<div style="position:relative;border-radius:10px;overflow:hidden;background:#111;line-height:0;flex:1 1 220px;max-width:280px;">'
+    +     '<img src="' + imgSrc + '" style="width:100%;display:block;cursor:crosshair;" onclick="placeFocalFromClick(event)"/>'
+    +     marker
+    +   '</div>'
+    +   '<div style="flex:0 0 auto;">'
+    +     '<div style="font-size:11px;color:#666;margin-bottom:4px;text-align:center;">Aperçu sur téléphone</div>'
+    +     '<div style="width:150px;height:300px;border-radius:18px;border:4px solid #333;overflow:hidden;background:#F9F7F4;display:flex;flex-direction:column;">'
+    +       '<div style="width:100%;height:45%;overflow:hidden;flex:0 0 auto;">'
+    +         '<img src="' + imgSrc + '" style="width:100%;height:100%;object-fit:cover;object-position:' + fx + '% ' + fy + '%;display:block;"/>'
+    +       '</div>'
+    +       '<div style="flex:1;padding:10px;display:flex;flex-direction:column;gap:6px;">'
+    +         '<div style="height:8px;width:70%;background:#E5D9C0;border-radius:4px;"></div>'
+    +         '<div style="height:8px;width:90%;background:#E5D9C0;border-radius:4px;"></div>'
+    +         '<div style="height:8px;width:50%;background:#E5D9C0;border-radius:4px;"></div>'
+    +       '</div>'
+    +     '</div>'
+    +   '</div>'
+    + '</div>'
+    + '<div style="font-size:11px;color:#999;margin-top:4px;">' + (step.image_focal_x != null ? 'Point placé — clique ailleurs pour le déplacer.' : 'Non défini : l\'image est centrée par défaut.') + ' <button type="button" onclick="resetFocalPoint()" style="background:none;border:none;color:#C4622D;text-decoration:underline;cursor:pointer;font-size:11px;padding:0;">Réinitialiser au centre</button></div>';
+}
+
+function placeFocalFromClick(event) {
+  const step = scenarioSteps.find(s => s.uid === openStepUid);
+  if (!step) return;
+  const rect = event.target.getBoundingClientRect();
+  step.image_focal_x = Math.round(((event.clientX - rect.left) / rect.width) * 1000) / 10;
+  step.image_focal_y = Math.round(((event.clientY - rect.top) / rect.height) * 1000) / 10;
+  renderFocalEditor(step);
+}
+
+function resetFocalPoint() {
+  const step = scenarioSteps.find(s => s.uid === openStepUid);
+  if (!step) return;
+  step.image_focal_x = null;
+  step.image_focal_y = null;
+  renderFocalEditor(step);
+}
+
 // ── ÉTAPE SUIVANTE (types sans embranchement : continue / texte libre) ──
 function populateSingleNextSelect(step) {
   const sel = document.getElementById('panel-next-step-select');
@@ -5356,6 +5419,10 @@ function handleStepImgPanel(event) {
   const step = scenarioSteps.find(s => s.uid === openStepUid);
   if (!step) return;
   step._pendingImgFile = file;
+  // Nouvelle image : un éventuel point de recadrage posé sur l'ancienne photo n'a
+  // plus de sens, on repart du centre par défaut.
+  step.image_focal_x = null;
+  step.image_focal_y = null;
   previewImgLocal(file, 'panel-img-tag', 'panel-img-preview', 'panel-upload-zone');
   // Si l'étape est en mode "toucher une zone", permet de placer la zone tout de
   // suite sur l'aperçu local, sans attendre l'upload réel (fait à la sauvegarde).
@@ -5364,15 +5431,17 @@ function handleStepImgPanel(event) {
     r.onload = e => { step._pendingImgPreviewUrl = e.target.result; renderHotspotEditor(step); };
     r.readAsDataURL(file);
   }
+  renderFocalEditor(step);
 }
 function removeStepImgPanel() {
   const step = scenarioSteps.find(s => s.uid === openStepUid);
-  if (step) { step.image_url = ''; step.image_thumb_url = ''; step._pendingImgFile = null; step._pendingImgPreviewUrl = null; step.hotspot_x = null; step.hotspot_y = null; }
+  if (step) { step.image_url = ''; step.image_thumb_url = ''; step._pendingImgFile = null; step._pendingImgPreviewUrl = null; step.hotspot_x = null; step.hotspot_y = null; step.image_focal_x = null; step.image_focal_y = null; }
   const tag = document.getElementById('panel-img-tag');
   if (tag) tag.src = '';
   document.getElementById('panel-img-preview').style.display = 'none';
   document.getElementById('panel-upload-zone').style.display = 'block';
   if (step && step.interaction_type === 'hotspot') renderHotspotEditor(step);
+  if (step) renderFocalEditor(step);
 }
 
 function deleteStepPanel() {
@@ -5629,6 +5698,8 @@ function computeFinalSteps() {
       hotspot_x: stepType === 'hotspot' ? step.hotspot_x : null,
       hotspot_y: stepType === 'hotspot' ? step.hotspot_y : null,
       hotspot_radius: stepType === 'hotspot' ? (step.hotspot_radius ?? 6) : null,
+      image_focal_x: step.image_focal_x ?? null,
+      image_focal_y: step.image_focal_y ?? null,
       is_endpoint: isEndpoint,
       choices: isChoiceType
         ? transitions.map(t => ({ label: t.label, next_step_order: t.target_uid ? (uidToOrder[t.target_uid] || null) : null, is_correct: !!t.is_correct, error_message: t.error_message || null }))
