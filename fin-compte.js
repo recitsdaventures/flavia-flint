@@ -105,10 +105,11 @@ select.fc-input{appearance:auto}\
   // Copie du résultat côté serveur (musée), pour le retrouver plus tard avec l'adresse e-mail
   function saveServer(info) {
     var mail = (localStorage.getItem('ff_prereg_email') || '').trim().toLowerCase();
-    if (!validEmail(mail) || typeof supaFetch !== 'function') return;
+    if (!validEmail(mail) || typeof trySupaWrite !== 'function') return;
     try {
-      // Adresse déjà enregistrée pour ce scénario : la base refuse le doublon (409), sans conséquence
-      supaFetch('museum_results', {
+      // Adresse déjà enregistrée pour ce scénario : la base refuse le doublon (409), sans conséquence.
+      // Sans réseau, l'écriture est mise en file d'attente et rejouée dès que possible.
+      trySupaWrite('museum_results', {
         method: 'POST',
         prefer: 'return=minimal',
         body: {

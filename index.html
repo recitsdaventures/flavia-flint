@@ -3396,6 +3396,10 @@ async function syncOfflineOutbox() {
 }
 
 window.addEventListener('online', syncOfflineOutbox);
+// Aussi au lancement de l'app et quand on y revient : l'événement « online » ne part pas si le
+// réseau était déjà revenu avant d'ouvrir l'app (cas d'une fin de scénario jouée sans réseau).
+document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine) syncOfflineOutbox(); });
+setTimeout(() => { if (navigator.onLine) syncOfflineOutbox(); }, 4000);
 
 // Chapitre 0 en attente : chargé depuis Supabase au tout premier lancement,
 // puis déclenché (notification + vibration + son) au tout premier tap du

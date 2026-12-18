@@ -117,9 +117,57 @@
     }, 300);
   }
 
+  // ── Préchargement du scénario (textes + images) ───────────────────────
+  // Lancé dès l'ouverture du scénario, pendant que le joueur saisit son équipe et son
+  // e-mail : au musée le réseau est mauvais, une fois dans les salles le scénario doit
+  // pouvoir continuer sans connexion. Les textes sont déjà chargés avec la liste des
+  // aventures (copie locale automatique) ; il reste les images, que le service worker
+  // met en cache. Quelques images à la fois, avec nouvelles tentatives.
+  var warmed = false;
+  function warmOffline(adv) {
+    if (warmed || !adv) return;
+    warmed = true;
+    var seen = {}, thumbs = [], fulls = [];
+    function add(list, u) { if (u && !seen[u]) { seen[u] = 1; list.push(u); } }
+    add(thumbs, adv.cover_thumb_url || adv.cover_image_url);
+    add(thumbs, adv.badge_thumb_url || adv.badge_image_url);
+    (adv.steps || []).forEach(function (st) { add(thumbs, st.image_thumb_url || st.image_url); });
+    // Pleine taille (zoom 🔍) : seulement si la connexion n'est pas lente et pas en économie de données
+    var c = navigator.connection;
+    var light = c && (c.saveData || /(^|-)2g|3g/.test(c.effectiveType || ''));
+    if (!light) (adv.steps || []).forEach(function (st) { add(fulls, st.image_url); });
+    var queue = thumbs.concat(fulls);
+    if (!queue.length) return;
+
+    function one(url, tries) {
+      return fetch(url, { mode: 'no-cors' }).catch(function () {
+        if (tries <= 0) return null;
+        return new Promise(function (r) { setTimeout(r, 2500 * (4 - tries)); }).then(function () { return one(url, tries - 1); });
+      });
+    }
+    function worker() {
+      var u = queue.shift();
+      if (!u) return Promise.resolve();
+      return one(u, 3).then(worker);
+    }
+    function go() { for (var i = 0; i < 3; i++) worker(); }
+
+    // Attendre que le service worker contrôle la page, sinon les images ne seraient pas mises en cache
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready.then(function () {
+        if (navigator.serviceWorker.controller) return go();
+        var started = false;
+        function once() { if (!started) { started = true; go(); } }
+        navigator.serviceWorker.addEventListener('controllerchange', once);
+        setTimeout(once, 4000);
+      }).catch(go);
+    } else { go(); }
+  }
+
   function openScenario() {
     var adv = adventures.find(function (a) { return a.id === cfg.adventureId; });
     if (!adv) return;
+    warmOffline(adv);
     var registered = !!localStorage.getItem(storeKey()) || isLoggedIn();
     if (registered) {
       if (cfg.autoUnlock && typeof unlockAdv === 'function') unlockAdv(adv.id);
