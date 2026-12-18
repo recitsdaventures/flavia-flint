@@ -102,10 +102,32 @@ select.fc-input{appearance:auto}\
     document.head.appendChild(st);
   }
 
+  // Copie du résultat côté serveur (musée), pour le retrouver plus tard avec l'adresse e-mail
+  function saveServer(info) {
+    var mail = (localStorage.getItem('ff_prereg_email') || '').trim().toLowerCase();
+    if (!validEmail(mail) || typeof supaFetch !== 'function') return;
+    try {
+      // Adresse déjà enregistrée pour ce scénario : la base refuse le doublon (409), sans conséquence
+      supaFetch('museum_results', {
+        method: 'POST',
+        prefer: 'return=minimal',
+        body: {
+          adventure_id: info.adventure_id,
+          email: mail,
+          team_name: (localStorage.getItem('ff_team_name') || '').slice(0, 30) || null,
+          duration_seconds: Math.min(Math.max(Math.round(info.duration || 0), 0), 86400),
+          attempts: Math.max(Math.round(info.attempts || 0), 0),
+          xp: Math.max(Math.round(info.xp || 0), 0)
+        }
+      }).catch(function (e) { console.error('Résultat du musée non gardé :', e); });
+    } catch (e) { console.error(e); }
+  }
+
   // ── 1. Mise de côté du résultat d'un invité ───────────────────────────
   function record(info) {
     if (!guest() || !info || !info.adventure_id) return;
     museumDone = info.adventure_id === MUSEUM_ID;
+    if (museumDone) saveServer(info);
     write({
       adventure_id: info.adventure_id,
       title: info.title || '',
@@ -171,6 +193,7 @@ select.fc-input{appearance:auto}\
             '<p>Si vous avez aimé cet univers, installez notre application gratuite et partez à la découverte de nos autres aventures.</p>' +
             '<button type="button" class="fc-btn" id="fc-install">Installer l’application</button>' +
             '<p class="fc-hint" id="fc-install-help" style="display:none;margin:10px 0 0;text-align:left"></p>') +
+          (p && validEmail(localStorage.getItem('ff_prereg_email') || '') ? '<p class="fc-hint" style="margin:0 0 6px">Ton résultat est conservé : crée ton compte plus tard avec l’adresse ' + esc(localStorage.getItem('ff_prereg_email')) + ' pour retrouver ton badge.</p>' : '') +
           '<p style="margin-top:14px"><strong>À bientôt pour suivre les aventures de Flavia Flint !</strong></p>' +
           '<button type="button" class="' + (installed ? 'fc-btn' : 'fc-later') + '" id="fc-thanks-home">' + (installed ? 'Retour à l’accueil' : 'Plus tard, retourner à l’accueil') + '</button>' +
         '</div>' +
@@ -422,6 +445,34 @@ select.fc-input{appearance:auto}\
   // ── 3. Enregistrement du résultat dès que le compte est actif ────────
   async function applyPending() {
     var p = read();
+    if (p) await applyResult(p, null);
+    await claimFromServer();
+  }
+
+  // Résultats gardés côté serveur pour l'adresse (confirmée) de ce compte
+  async function claimFromServer() {
+    if (applying) return;
+    var token = localStorage.getItem('ff_access_token');
+    if (!token || typeof currentPlayer === 'undefined' || !currentPlayer || !currentPlayer.id) return;
+    var rows;
+    try { rows = await supaFetch('rpc/claim_museum_results', { method: 'POST', body: {} }); }
+    catch (e) { return; } // fonction indisponible : sans conséquence, nouvel essai à la prochaine connexion
+    if (!Array.isArray(rows)) return;
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      await applyResult({
+        adventure_id: r.adventure_id,
+        title: 'Dans le secret des œuvres',
+        content_type: 'balade_decouverte',
+        duration: r.duration_seconds || 0,
+        attempts: r.attempts || 0,
+        xp: r.xp || 0,
+        email: r.email
+      }, r.id);
+    }
+  }
+
+  async function applyResult(p, serverId) {
     if (!p || applying) return;
     var token = localStorage.getItem('ff_access_token');
     if (!token || typeof currentPlayer === 'undefined' || !currentPlayer || !currentPlayer.id) return;
@@ -475,9 +526,13 @@ select.fc-input{appearance:auto}\
         catch (e) { console.error('Profil joueur non enregistré :', e); }
       }
 
-      localStorage.removeItem(KEY);
+      if (serverId) {
+        try { await supaFetch('rpc/mark_museum_result_claimed', { method: 'POST', body: { p_id: serverId } }); } catch (e) { console.error(e); }
+      } else {
+        localStorage.removeItem(KEY);
+      }
       if (typeof checkAndAwardTitles === 'function') checkAndAwardTitles();
-      if (typeof showToast === 'function') {
+      if (typeof showToast === 'function' && (first || !serverId)) {
         showToast(first ? 'Badge « ' + (p.title || 'du scénario') + ' » ajouté à ta collection !' : 'Ton compte a retrouvé ta partie.', 4500);
       }
     } catch (e) {
