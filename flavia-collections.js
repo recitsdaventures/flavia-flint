@@ -53,7 +53,7 @@
 .fc-bp{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700}\n\
 .fc-pb{flex:1;height:6px;border-radius:3px;background:rgba(0,0,0,.32);overflow:hidden}.fc-pb i{display:block;height:100%;background:#F4C542}\n\
 .fc-card{position:relative;border-radius:18px;background:#E9D4A3 url(\'card-parchment.webp\') repeat;background-size:200px 200px;box-shadow:0 10px 30px rgba(20,30,15,.45);overflow:hidden;font-family:\'Nunito Sans\',system-ui,sans-serif}\n\
-.fc-x{position:absolute;right:10px;top:10px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.28);color:#fff;font:600 18px/1 sans-serif;cursor:pointer}\n\
+.fc-x{position:absolute;right:10px;top:10px;width:38px;height:38px;border-radius:50%;border:0;background:#fff;color:#2B2616;font:700 20px/1 sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.45)}\n\
 .fc-body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px}\n\
 .fc-title{font:600 24px/1.1 Fraunces,Georgia,serif;color:#2B2616}\n\
 .fc-pill{display:inline-block;padding:4px 10px;border-radius:12px;background:color-mix(in srgb,var(--c) 16%,#F4EEDC);color:color-mix(in srgb,var(--c) 80%,#000);font:700 12px/1 \'Nunito Sans\',sans-serif}\n\
@@ -111,7 +111,7 @@
     var c = COLLECTIONS[o.collection]; if (!c) return '';
     var level = Math.max(1, o.level || 1);
     var cta = o.canValidate ? 'Valider ce lieu' : 'Rapproche-toi (' + o.distance + ' m)';
-    var hint = o.canValidate ? '' : '<div class="fc-hint">Encore ' + o.distance + ' m pour pouvoir valider</div>';
+    var hint = (o.canValidate || o.distance == null) ? '' : '<div class="fc-hint">Encore ' + o.distance + ' m pour pouvoir valider</div>';
     return '<div class="fc-card" style="--c:' + c.color + '">' +
       '<div class="fc-bd fc-flush">' + bannerInner(o.collection, level, o.done, o.total) + '</div>' +
       '<button class="fc-x" data-fc-close aria-label="Fermer">×</button>' +
