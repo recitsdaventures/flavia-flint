@@ -542,6 +542,9 @@ textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
       <button class="nav-item active" id="nav-dashboard" onclick="showPage('dashboard', this)">
         <span class="nav-icon"><svg><use href="#a-dash"/></svg></span> Tableau de bord
       </button>
+      <button class="nav-item" id="nav-live" onclick="showPage('live', this)">
+        <span class="nav-icon"><svg><use href="#a-xp"/></svg></span> En direct
+      </button>
       <button class="nav-item" id="nav-carte" onclick="showPage('carte', this)">
         <span class="nav-icon"><svg><use href="#a-map"/></svg></span> Carte
       </button>
@@ -703,6 +706,21 @@ textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
         <div id="kpi-recent-players"></div>
       </div>
 
+    </div>
+
+    <!-- ═══ PAGE : EN DIRECT (joueurs connectés maintenant) ═══ -->
+    <div id="page-live" class="page">
+      <div style="display:flex;gap:8px;margin-bottom:20px;align-items:center;">
+        <span style="font-size:13px;color:#6B7280;">Rafraîchi automatiquement toutes les 20s · basé sur l'app ouverte au premier plan (pas Google Analytics).</span>
+        <button onclick="refreshLiveNow()" style="margin-left:auto;" class="btn btn-secondary btn-sm">🔄 Actualiser</button>
+      </div>
+      <div class="stats-grid" style="margin-bottom:20px;">
+        <div class="stat-card"><div class="label">Joueurs connectés maintenant</div><div class="value" id="live-count">…</div><div class="sub">Actifs dans les 3 dernières minutes</div></div>
+      </div>
+      <div style="background:white;border-radius:var(--r-lg);border:1px solid var(--gray-brd);padding:20px;">
+        <div style="font-size:15px;font-weight:700;margin-bottom:14px;">🟢 Qui est en ligne</div>
+        <div id="live-list"></div>
+      </div>
     </div>
 
     <!-- ═══ PAGE : AVENTURES ═══ -->
@@ -1512,11 +1530,12 @@ function showPage(name, btn) {
   document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
   document.getElementById('page-' + name).classList.add('active');
   if (btn) btn.classList.add('active');
-  const titles = { dashboard:'Tableau de bord', carte:'Carte des caches et scénarios', adventures:'Aventures', players:'Joueurs', badges:'Badges', collections:'Collections', caches:'Caches virtuelles', authors:'Auteurs', professor:'Professeur Flint', 'flavia-chapters':'Chapitres Flavia Flint', 'partner-qr':'QR Partenaires', titles:'Titres & Récompenses', 'xp-validations':'Validations XP', satisfaction:'Avis joueurs', settings:'Paramètres', clients:'Fichier Clients', b2b:'B2B Partenaires', prospection:'Prospection' };
+  const titles = { dashboard:'Tableau de bord', live:'En direct', carte:'Carte des caches et scénarios', adventures:'Aventures', players:'Joueurs', badges:'Badges', collections:'Collections', caches:'Caches virtuelles', authors:'Auteurs', professor:'Professeur Flint', 'flavia-chapters':'Chapitres Flavia Flint', 'partner-qr':'QR Partenaires', titles:'Titres & Récompenses', 'xp-validations':'Validations XP', satisfaction:'Avis joueurs', settings:'Paramètres', clients:'Fichier Clients', b2b:'B2B Partenaires', prospection:'Prospection' };
   document.getElementById('page-title').textContent = titles[name] || name;
   if (name === 'carte') AdminCarte.open();
   if (name === 'adventures') loadAdventures();
   if (name === 'dashboard') loadDashboard();
+  if (name === 'live') loadLivePage(); else stopLiveRefresh();
   if (name === 'authors') loadAuthorsPage();
   if (name === 'professor') loadBooksPage();
   if (name === 'flavia-chapters') loadFlaviaChapters();
@@ -1714,6 +1733,52 @@ async function loadDashboard() {
     showToast('Erreur chargement dashboard : ' + e.message, true);
   } finally {
     setLoading(false);
+  }
+}
+
+// ── EN DIRECT : joueurs ayant l'app ouverte au premier plan dans les 3
+// dernières minutes (heartbeat touch_player_presence(), ~toutes les 30s —
+// cf. index.html/flushPlaytimeToServer()). Rien à voir avec Google Analytics :
+// ce sont de vrais comptes joueurs, pas des visiteurs anonymes du site.
+let _liveRefreshTimer = null;
+
+function loadLivePage() {
+  refreshLiveNow();
+  if (_liveRefreshTimer) clearInterval(_liveRefreshTimer);
+  _liveRefreshTimer = setInterval(refreshLiveNow, 20000);
+}
+
+function stopLiveRefresh() {
+  if (_liveRefreshTimer) { clearInterval(_liveRefreshTimer); _liveRefreshTimer = null; }
+}
+
+async function refreshLiveNow() {
+  const listEl = document.getElementById('live-list');
+  const countEl = document.getElementById('live-count');
+  if (!listEl || !countEl) return;
+  try {
+    const threshold = new Date(Date.now() - 3 * 60 * 1000).toISOString();
+    const rows = await supa('GET', 'players', null,
+      `?select=id,pseudo,avatar_emoji,city,last_active_at,current_adventure_id,adventures(title)&last_active_at=gte.${threshold}&order=last_active_at.desc`);
+    countEl.textContent = rows.length;
+    listEl.innerHTML = rows.length
+      ? rows.map(p => {
+          const secs = Math.max(0, Math.round((Date.now() - new Date(p.last_active_at).getTime()) / 1000));
+          const ago = secs < 60 ? `il y a ${secs}s` : `il y a ${Math.round(secs / 60)} min`;
+          const activity = p.adventures?.title ? `🗺️ ${escapeHtml(p.adventures.title)}` : 'Sur l\'app (hors scénario)';
+          return `
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #F0EDE4;">
+            <div style="width:36px;height:36px;border-radius:50%;background:#2D4A2D;overflow:hidden;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${avatarImgTag(p.avatar_emoji)}</div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:13px;font-weight:700;color:#1A2A1A;">${escapeHtml(p.pseudo || 'Anonyme')}</div>
+              <div style="font-size:11px;color:#9CA3AF;">${activity}${p.city ? ' · ' + escapeHtml(p.city) : ''}</div>
+            </div>
+            <div style="font-size:11px;color:#6B7280;white-space:nowrap;">🟢 ${ago}</div>
+          </div>`;
+        }).join('')
+      : '<div style="color:#9CA3AF;font-size:13px;">Aucun joueur connecté actuellement.</div>';
+  } catch (e) {
+    console.error('Live now error:', e);
   }
 }
 

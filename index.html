@@ -5720,6 +5720,10 @@ async function flushPlaytimeToServer() {
   } finally {
     _playTimeFlushInFlight = false;
   }
+  // "Joueurs connectés maintenant" (admin) : même cadence que le flush du temps
+  // de jeu ci-dessus (~30s, app au premier plan uniquement) — fire-and-forget,
+  // ne doit jamais bloquer ni faire échouer le flush principal.
+  supaFetch('rpc/touch_player_presence', { method: 'POST', body: { p_adventure_id: currentAdv?.id || null } }).catch(() => {});
 }
 
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushPlaytimeToServer(); });
