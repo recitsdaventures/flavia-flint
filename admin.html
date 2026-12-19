@@ -398,6 +398,21 @@ textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
   z-index: 300; justify-content: flex-end;
 }
 .step-panel-overlay.open { display: flex; }
+.launches-modal-overlay {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+  z-index: 310; align-items: center; justify-content: center; padding: 20px;
+}
+.launches-modal-overlay.open { display: flex; }
+.launches-modal {
+  background: white; width: 100%; max-width: 560px; max-height: 80vh;
+  overflow-y: auto; border-radius: var(--r-lg); box-shadow: 0 12px 40px rgba(0,0,0,0.25);
+}
+.launches-modal-header {
+  padding: 16px 20px; border-bottom: 1px solid var(--gray-brd);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  position: sticky; top: 0; background: white; z-index: 1;
+}
+.launches-modal-body { padding: 10px 20px 20px; }
 .step-panel {
   background: white; width: 100%; max-width: 480px; height: 100%;
   overflow-y: auto; box-shadow: -4px 0 24px rgba(0,0,0,0.15);
@@ -1289,6 +1304,20 @@ textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
   </div>
 </div>
 
+<!-- DÉTAIL DES LANCEMENTS D'UN SCÉNARIO (depuis "Scénarios les plus joués") -->
+<div class="launches-modal-overlay" id="launches-modal-overlay" onclick="if(event.target===this) closeLaunchesModal()">
+  <div class="launches-modal">
+    <div class="launches-modal-header">
+      <div>
+        <div style="font-size:15px;font-weight:700;color:#1A2A1A;" id="launches-modal-title">Scénario</div>
+        <div style="font-size:12px;color:#6B7280;" id="launches-modal-sub"></div>
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="closeLaunchesModal()">✕</button>
+    </div>
+    <div class="launches-modal-body" id="launches-modal-body"></div>
+  </div>
+</div>
+
 <!-- PANNEAU LATÉRAL D'ÉDITION D'ÉTAPE -->
 <div class="step-panel-overlay" id="step-panel-overlay" onclick="if(event.target===this) closeStepPanel()">
   <div class="step-panel">
@@ -1661,7 +1690,7 @@ async function loadDashboard() {
     const scenarioCounts = {};
     launches.forEach(l => {
       const key = l.adventure_id;
-      if (!scenarioCounts[key]) scenarioCounts[key] = { title: l.adventures?.title || '?', launches: 0, completions: 0 };
+      if (!scenarioCounts[key]) scenarioCounts[key] = { id: key, title: l.adventures?.title || '?', launches: 0, completions: 0 };
       scenarioCounts[key].launches++;
     });
     completions.forEach(c => {
@@ -1670,9 +1699,10 @@ async function loadDashboard() {
     });
     const sortedScenarios = Object.values(scenarioCounts).sort((a, b) => b.launches - a.launches).slice(0, 6);
     const maxLaunches = sortedScenarios[0]?.launches || 1;
+    _dashScenarioLookup = scenarioCounts;
     document.getElementById('kpi-scenarios-list').innerHTML = sortedScenarios.length
       ? sortedScenarios.map(s => `
-          <div class="kpi-bar-row">
+          <div class="kpi-bar-row" style="cursor:pointer;" onclick="openScenarioLaunchesModal('${s.id}')" title="Voir le détail des lancements">
             <div class="kpi-bar-label">${s.title}</div>
             <div class="kpi-bar-track"><div class="kpi-bar-fill" style="width:${Math.round(s.launches/maxLaunches*100)}%"></div></div>
             <div class="kpi-bar-value">${s.launches}</div>
@@ -1780,6 +1810,56 @@ async function refreshLiveNow() {
   } catch (e) {
     console.error('Live now error:', e);
   }
+}
+
+// ── DÉTAIL DES LANCEMENTS D'UN SCÉNARIO : qui a joué quand, sur quel compte
+// (depuis "Scénarios les plus joués" du tableau de bord). _dashScenarioLookup
+// est reconstruit à chaque loadDashboard(), juste pour retrouver le titre
+// sans refaire une requête.
+let _dashScenarioLookup = {};
+
+async function openScenarioLaunchesModal(adventureId) {
+  const title = _dashScenarioLookup[adventureId]?.title || 'Scénario';
+  document.getElementById('launches-modal-title').textContent = title;
+  document.getElementById('launches-modal-sub').textContent = 'Chargement…';
+  document.getElementById('launches-modal-body').innerHTML = '<div style="color:#9CA3AF;font-size:13px;padding:10px 0;">Chargement…</div>';
+  document.getElementById('launches-modal-overlay').classList.add('open');
+  try {
+    const [launches, completions] = await Promise.all([
+      supa('GET', 'adventure_launches', null,
+        `?select=launched_at,player_id,players(pseudo,email,city)&adventure_id=eq.${adventureId}&order=launched_at.desc&limit=300`),
+      supa('GET', 'adventure_completions', null,
+        `?select=player_id,completed_at&adventure_id=eq.${adventureId}`)
+    ]);
+    const completedByPlayer = {};
+    completions.forEach(c => { completedByPlayer[c.player_id] = c.completed_at; });
+    document.getElementById('launches-modal-sub').textContent = `${launches.length} lancement${launches.length > 1 ? 's' : ''}`;
+    document.getElementById('launches-modal-body').innerHTML = launches.length
+      ? launches.map(l => {
+          const done = completedByPlayer[l.player_id];
+          const dateStr = l.launched_at
+            ? new Date(l.launched_at).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })
+            : '?';
+          const doneTitle = done ? `Terminé le ${new Date(done).toLocaleDateString('fr-FR')}` : 'Non terminé';
+          return `
+          <div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #F0EDE4;">
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:13px;font-weight:700;color:#1A2A1A;">${escapeHtml(l.players?.pseudo || 'Anonyme')}</div>
+              <div style="font-size:11px;color:#9CA3AF;">${escapeHtml(l.players?.email || 'Email inconnu')}${l.players?.city ? ' · ' + escapeHtml(l.players.city) : ''}</div>
+            </div>
+            <div style="font-size:12px;color:#374151;white-space:nowrap;">${dateStr}</div>
+            <div style="font-size:16px;" title="${doneTitle}">${done ? '✅' : '—'}</div>
+          </div>`;
+        }).join('')
+      : '<div style="color:#9CA3AF;font-size:13px;padding:10px 0;">Aucun lancement.</div>';
+  } catch (e) {
+    console.error('Launches modal error:', e);
+    document.getElementById('launches-modal-body').innerHTML = '<div style="color:#DC2626;font-size:13px;padding:10px 0;">Erreur de chargement.</div>';
+  }
+}
+
+function closeLaunchesModal() {
+  document.getElementById('launches-modal-overlay').classList.remove('open');
 }
 
 function buildGrowthChart(players) {
